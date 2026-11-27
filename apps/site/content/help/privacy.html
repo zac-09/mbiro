@@ -1,0 +1,92 @@
+<p class="lead">
+  {{name}} has no account, no analytics and no advertising. This page lists every connection the app
+  makes and what it keeps on your Mac.
+</p>
+
+<h2 id="connections">Every connection the app makes</h2>
+<div class="table">
+  <table>
+    <thead>
+      <tr>
+        <th>Connection</th>
+        <th>When</th>
+        <th>What is sent</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Your downloads</td>
+        <td>When you start one</td>
+        <td>What any download sends to the server that holds the file</td>
+      </tr>
+      <tr>
+        <td>Licence activation</td>
+        <td>When you activate or remove a licence</td>
+        <td>The licence key, and a code that stands for this Mac</td>
+      </tr>
+      <tr>
+        <td>The list of refunded licences</td>
+        <td>About once a week, if you have a licence</td>
+        <td>Nothing about you: the app fetches the same list as everyone</td>
+      </tr>
+      <tr>
+        <td>Update check</td>
+        <td>Once a day</td>
+        <td>Nothing about you: the app fetches a small file naming the newest version</td>
+      </tr>
+      <tr>
+        <td>Video tools</td>
+        <td>When you fetch them, and once a day after that</td>
+        <td>Nothing about you: the app fetches the tools from where they are published</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<p>
+  As with any connection, the server at the other end sees your internet address. {{name}} makes no
+  other connections.
+</p>
+
+<h2 id="kept">What is kept on your Mac</h2>
+<ul>
+  <li>The list of your downloads, with their links and where they were saved.</li>
+  <li>Your settings.</li>
+  <li>Your licence key, if you have one.</li>
+  <li>The video tools, if you fetched them.</li>
+</ul>
+<p>All of it stays on your Mac. None of it is uploaded.</p>
+
+<h2 id="extension">What the extension passes on</h2>
+<p>
+  When the browser extension catches a download, it passes these to the {{name}} app on the same
+  Mac, and to nothing else:
+</p>
+<ul>
+  <li>the link, and the file's name;</li>
+  <li>the address of the page the download came from;</li>
+  <li>your cookies for the site the file is on;</li>
+  <li>your browser's name and version, as the browser gives them to every site.</li>
+</ul>
+<p>
+  The app sends them to the server that holds the file, exactly as your browser would have, so that
+  a download from a site you are signed in to still works. The cookies are kept only while that
+  download is on the go, are never written to a log, and are deleted when it finishes.
+</p>
+<p>
+  The extension keeps, inside the browser, a list of the files it has handed over today, to show
+  under its toolbar button. It does not record the pages you visit.
+</p>
+
+<h2 id="copied">Copied links</h2>
+<p>
+  With <kbd>WATCH FOR COPIED LINKS</kbd> on, {{name}} looks at what you copy to see whether it is a
+  web link. What you copy is not saved and is not sent anywhere, and anything a password manager
+  marks as private is not looked at.
+</p>
+
+<h2 id="mac-code">The code that stands for your Mac</h2>
+<p>
+  A licence works on three Macs, so the licence server has to tell Macs apart. {{name}} makes a code
+  from the Mac's hardware identifier in a way that cannot be reversed, and sends only the code. The
+  licence server never receives the identifier itself.
+</p>

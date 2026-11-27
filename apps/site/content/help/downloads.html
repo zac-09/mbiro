@@ -1,0 +1,144 @@
+<h2 id="add">Add a download</h2>
+<ol>
+  <li>
+    Press <kbd>+ ADD DOWNLOAD</kbd>. If you have a link copied, you can instead paste it with
+    Command-V anywhere in the window; the same dialog opens with the link filled in.
+  </li>
+  <li>
+    Leave <kbd>TYPE</kbd> on <kbd>FILE</kbd> for an ordinary file. For a video on a web page, see
+    <a href="video.html">Downloading video</a>.
+  </li>
+  <li>Optionally change <kbd>CONNECTIONS</kbd> and <kbd>SAVE TO</kbd> for this one download.</li>
+  <li>Press <kbd>DOWNLOAD</kbd>.</li>
+</ol>
+<p>
+  Downloads started in your browser can be handed to {{name}} automatically. See
+  <a href="browser.html">Catching downloads from your browser</a>.
+</p>
+
+<h2 id="connections">Connections</h2>
+<p>
+  {{name}} fetches a file in several pieces at the same time, each over its own connection. That is
+  usually faster than one connection. The starting number is 8, and the most is 16. You can change
+  the starting number in <a href="settings.html#downloads">Settings</a>.
+</p>
+<p>
+  Some servers allow only one connection, or do not allow a download to be continued. {{name}} still
+  downloads from them, more slowly. When a server may not be able to continue a paused download, the
+  row shows <kbd>MAY NOT RESUME</kbd>: pausing that download may mean starting it again from the
+  beginning.
+</p>
+
+<h2 id="states">What a row shows</h2>
+<div class="table">
+  <table>
+    <thead>
+      <tr>
+        <th>State</th>
+        <th>The row shows</th>
+        <th>Its button</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Downloading</td>
+        <td>Speed and time left</td>
+        <td><kbd>PAUSE</kbd></td>
+      </tr>
+      <tr>
+        <td>Queued</td>
+        <td><kbd>QUEUED</kbd>: it is waiting for its turn</td>
+        <td><kbd>PAUSE</kbd></td>
+      </tr>
+      <tr>
+        <td>Paused</td>
+        <td><kbd>PAUSED</kbd></td>
+        <td><kbd>RESUME</kbd></td>
+      </tr>
+      <tr>
+        <td>Done</td>
+        <td><kbd>DONE</kbd> and the time it finished</td>
+        <td><kbd>SHOW FILE</kbd></td>
+      </tr>
+      <tr>
+        <td>Failed</td>
+        <td>The reason it failed</td>
+        <td><kbd>RETRY</kbd></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<p>
+  Only a set number of downloads run at the same time; the rest are queued. You choose the number in
+  <a href="settings.html#downloads">Settings</a>.
+</p>
+
+<h2 id="pause">Pause and resume</h2>
+<p>
+  Press <kbd>PAUSE</kbd> on a row, or <kbd>PAUSE ALL</kbd> at the bottom of the window. A paused
+  download keeps what it has fetched and carries on from there when you press <kbd>RESUME</kbd>.
+</p>
+<p>
+  The same happens without you: if the connection drops, the Mac sleeps or you quit the app, the
+  part already downloaded is kept.
+</p>
+
+<h2 id="retry">Retry a failed download</h2>
+<p>
+  A failed row says what went wrong. Rest the pointer on the reason to see what to do about it, then
+  press <kbd>RETRY</kbd>. The messages are explained in
+  <a href="problems.html">When something goes wrong</a>.
+</p>
+
+<h2 id="remove">Remove a download</h2>
+<p>
+  Press <kbd>REMOVE</kbd> on a row, then <kbd>REMOVE?</kbd> to confirm, or <kbd>KEEP</kbd> to change
+  your mind. Removing takes the download off the list and stops it if it is running.
+  <strong>It does not delete the file.</strong> A finished file, or the part already downloaded,
+  stays in its folder until you delete it in the Finder.
+</p>
+
+<h2 id="find">Find a download</h2>
+<p>
+  The tabs at the top show <kbd>ALL</kbd>, <kbd>ACTIVE</kbd>, <kbd>DONE</kbd> or
+  <kbd>FAILED</kbd> downloads, each with a count. Type in <kbd>SEARCH</kbd> to show only downloads
+  whose name contains what you typed.
+</p>
+
+<h2 id="keyboard">Use the keyboard</h2>
+<div class="table">
+  <table>
+    <thead>
+      <tr>
+        <th>Key</th>
+        <th>Does</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Up and Down arrows</td>
+        <td>Move through the list</td>
+      </tr>
+      <tr>
+        <td>Space</td>
+        <td>Pause or resume the selected download</td>
+      </tr>
+      <tr>
+        <td>Delete</td>
+        <td>Ask to remove the selected download</td>
+      </tr>
+      <tr>
+        <td>Escape</td>
+        <td>Cancel that question</td>
+      </tr>
+      <tr>
+        <td>Command-V</td>
+        <td>Add the copied link</td>
+      </tr>
+      <tr>
+        <td>Command-comma</td>
+        <td>Open Settings</td>
+      </tr>
+    </tbody>
+  </table>
+</div>

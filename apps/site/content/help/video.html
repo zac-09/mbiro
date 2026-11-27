@@ -1,0 +1,96 @@
+<p class="lead">
+  {{name}} can save a video from a web page to a single file, at the quality you choose.
+</p>
+
+<div class="note">
+  <p>
+    You are responsible for having the right to download what you save. {{name}} does not download
+    protected (DRM) video, and never tries to.
+  </p>
+</div>
+
+<h2 id="tools">Fetch the video tools, once</h2>
+<p>
+  Video downloads use three helper tools that are not part of the app. The first time you choose
+  <kbd>VIDEO PAGE</kbd>, press <kbd>FETCH TOOLS</kbd>. {{name}} downloads them, checks each one
+  against its published checksum, and keeps them on this Mac. This needs an internet connection and
+  takes a minute or two.
+</p>
+<p>The tools are:</p>
+<ul>
+  <li><strong>yt-dlp</strong>, which finds and fetches the video on a page;</li>
+  <li><strong>Deno</strong>, which runs scripts yt-dlp needs for some pages;</li>
+  <li><strong>FFmpeg</strong>, which joins separate picture and sound into one file.</li>
+</ul>
+
+<h2 id="download">Download a video</h2>
+<ol>
+  <li>Copy the address of the page the video is on.</li>
+  <li>Press <kbd>+ ADD DOWNLOAD</kbd> and paste the address into <kbd>LINK</kbd>.</li>
+  <li>
+    Set <kbd>TYPE</kbd> to <kbd>VIDEO PAGE</kbd>. {{name}} reads the page, which can take a few
+    seconds.
+  </li>
+  <li>Choose a quality.</li>
+  <li>Press <kbd>DOWNLOAD</kbd>.</li>
+</ol>
+
+<h2 id="quality">Choose the quality</h2>
+<ul>
+  <li><kbd>BEST AVAILABLE</kbd> takes the best picture and the best sound the page offers.</li>
+  <li>
+    A height such as <kbd>1080P</kbd> or <kbd>720P</kbd> takes that size. Sizes marked with
+    <kbd>~</kbd> are estimates.
+  </li>
+  <li><kbd>AUDIO ONLY</kbd> saves the sound without the picture.</li>
+  <li>
+    <kbd>SHOW ALL FORMATS</kbd> lists every format the page offers. One marked
+    <kbd>NO SOUND</kbd> has a picture only.
+  </li>
+</ul>
+
+<h2 id="playlists">Playlists</h2>
+<p>
+  If the address is a playlist, {{name}} lists its videos. Tick the ones you want, or use
+  <kbd>ALL</kbd> and <kbd>NONE</kbd>. Each ticked video becomes its own download, at the quality you
+  chose.
+</p>
+
+<h2 id="pause">Pause and resume</h2>
+<p>A video can be paused and resumed like a file. It carries on from the part already saved.</p>
+
+<h2 id="limits">What does not work</h2>
+<ul>
+  <li>
+    <strong>Protected video.</strong> Video protected by DRM cannot be downloaded. This is
+    deliberate, and there is no setting that changes it.
+  </li>
+  <li>
+    <strong>Video that needs a sign-in.</strong> If a page shows its video only to signed-in
+    visitors, the download fails. This is not supported yet.
+  </li>
+  <li>
+    <strong>Pages that have changed.</strong> Sites change how they deliver video, and a page that
+    worked last week can stop working. See below.
+  </li>
+  <li>
+    <strong>After the trial, without a licence.</strong> Video downloads need a licence once the
+    trial has ended.
+  </li>
+</ul>
+<p>
+  The speed limit and the number of connections in Settings apply to file downloads, not to video.
+</p>
+
+<h2 id="stopped-working">If a page has stopped working</h2>
+<ol>
+  <li>
+    Open <a href="settings.html#video-tools">Settings</a> and, under <kbd>VIDEO TOOLS</kbd>, press
+    <kbd>UPDATE NOW</kbd>. Then try again.
+  </li>
+  <li>
+    If it still fails, turn on <kbd>NIGHTLY BUILDS</kbd> and press <kbd>UPDATE NOW</kbd> again.
+    Nightly builds are newer and less tested, and often already have the fix.
+  </li>
+</ol>
+<p>{{name}} also checks for a newer yt-dlp by itself once a day.</p>

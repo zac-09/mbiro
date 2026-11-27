@@ -1,0 +1,131 @@
+<p class="lead">
+  When something fails, {{name}} says what happened. This page lists the messages and what to do
+  about each.
+</p>
+
+<h2 id="downloads">A download failed</h2>
+<p>
+  The row shows the reason. After following the advice, press <kbd>RETRY</kbd>: the download carries
+  on from the part already saved wherever the server allows it.
+</p>
+<dl class="messages">
+  <dt>The connection was lost.</dt>
+  <dd>Your Mac went offline, or the server stopped answering. Retry when you are back online.</dd>
+  <dt>The server could not be found.</dt>
+  <dd>Check the link for a mistake, and check that other sites open in your browser.</dd>
+  <dt>The file was not found on the server.</dt>
+  <dd>
+    The link is wrong or the file has been moved or removed. Find the file again on the site and use
+    the new link.
+  </dd>
+  <dt>The server asked for a sign-in.</dt>
+  <dd>
+    The file is only for signed-in visitors. Sign in to the site in your browser and start the
+    download there, with the <a href="browser.html">{{name}} extension</a> installed.
+  </dd>
+  <dt>The server refused the download.</dt>
+  <dd>
+    Some servers only give a file to a browser that has just visited the page. Open the link in your
+    browser and start the download from there.
+  </dd>
+  <dt>The link redirects too many times.</dt>
+  <dd>The link leads in a circle. Find the file again on the site and use the new link.</dd>
+  <dt>The server cannot continue a partial download.</dt>
+  <dd>Remove the download and add it again. It has to start from the beginning.</dd>
+  <dt>The disk is full.</dt>
+  <dd>Free some space, or choose a folder on another disk, then retry.</dd>
+  <dt>A file with this name is already there.</dt>
+  <dd>Move or rename the existing file, then retry.</dd>
+  <dt>The file could not be saved to that folder.</dt>
+  <dd>
+    The folder is missing, or {{name}} is not allowed to write there. Choose another folder in
+    <a href="settings.html#general">Settings</a>.
+  </dd>
+  <dt>The download failed.</dt>
+  <dd>Something else went wrong. Retry; if it fails again, check the link in your browser.</dd>
+</dl>
+
+<h2 id="video">A video failed</h2>
+<dl class="messages">
+  <dt>No video could be found at that link.</dt>
+  <dd>
+    Use the address of the page the video plays on. If that is what you used, see
+    <a href="video.html#stopped-working">If a page has stopped working</a>.
+  </dd>
+  <dt>Reading that page took too long.</dt>
+  <dd>Try again. A slow connection or a busy site can cause this.</dd>
+  <dt>This video is protected and cannot be downloaded.</dt>
+  <dd>The video is protected by DRM. {{name}} does not download protected video.</dd>
+  <dt>This video needs a sign-in.</dt>
+  <dd>Video that is only shown to signed-in visitors is not supported yet.</dd>
+  <dt>This video is not available.</dt>
+  <dd>It has been removed, made private, or is not shown in your country. Check the link.</dd>
+  <dt>The video could not be downloaded.</dt>
+  <dd>
+    Retry. If it fails again, update the video tools as described in
+    <a href="video.html#stopped-working">If a page has stopped working</a>.
+  </dd>
+  <dt>A tool could not be downloaded.</dt>
+  <dd>Check your connection, then press <kbd>FETCH TOOLS</kbd> again.</dd>
+  <dt>A downloaded tool did not match its checksum and was discarded.</dt>
+  <dd>
+    The file that arrived was not the one that was published, so {{name}} did not run it. This is
+    usually a broken download. Try again later.
+  </dd>
+  <dt>The trial has ended. Video downloads need a licence.</dt>
+  <dd>See <a href="licence.html">The trial and your licence</a>.</dd>
+</dl>
+
+<h2 id="browser">The browser does not hand downloads over</h2>
+<ol>
+  <li>
+    Click the {{name}} button in the browser's toolbar. If it says
+    <kbd>APP NOT FOUND</kbd>, open {{name}}, then press <kbd>TRY AGAIN</kbd>.
+  </li>
+  <li>
+    If it still says so, quit the browser completely and open it again. A browser reads where
+    {{name}} is only when it starts.
+  </li>
+  <li>
+    If it says <kbd>APP CONNECTED</kbd> but a download stayed in the browser, the download did not
+    pass your <a href="browser.html#rules">capture rules</a>: catching is off, the file is smaller
+    than the size you set, its type is not on the list, or the site is one you excluded. Right-click
+    the link and choose <kbd>Download with {{name}}</kbd> to send it anyway.
+  </li>
+</ol>
+
+<h2 id="licence">Licence messages</h2>
+<dl class="messages">
+  <dt>That key is not valid.</dt>
+  <dd>
+    Part of the key is missing or changed. Copy the whole key again from your licence email, from
+    its first character to its last.
+  </dd>
+  <dt>The licence server could not be reached.</dt>
+  <dd>Activating and removing a licence need an internet connection. Check yours and try again.</dd>
+  <dt>This key is already in use on 3 Macs.</dt>
+  <dd>
+    On one of those Macs, open Settings and press <kbd>REMOVE LICENCE</kbd>, then try again here.
+  </dd>
+  <dt>This licence was refunded and no longer works.</dt>
+  <dd>The purchase was refunded, so the key has been switched off.</dd>
+  <dt>The licence server gave an answer this app does not understand.</dt>
+  <dd>Try again later. If it keeps happening, update {{name}}.</dd>
+  <dt>This Mac could not be identified, so the key cannot be activated.</dt>
+  <dd>Restart the Mac and try again.</dd>
+</dl>
+
+<h2 id="app">The app itself</h2>
+<dl class="messages">
+  <dt>The download engine did not start.</dt>
+  <dd>Quit {{name}} with Command-Q and open it again.</dd>
+  <dt>Could not check for updates.</dt>
+  <dd>Check your connection, then press <kbd>CHECK NOW</kbd> again.</dd>
+  <dt>The update could not be installed.</dt>
+  <dd>Nothing was changed, and the version you have still works. Try again later.</dd>
+  <dt>The file is no longer where it was saved.</dt>
+  <dd>
+    <kbd>SHOW FILE</kbd> could not find the file, because it was moved, renamed or deleted after it
+    finished.
+  </dd>
+</dl>

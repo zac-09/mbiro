@@ -1,0 +1,96 @@
+<p class="lead">
+  With the {{name}} extension in your browser, a download you start there is handed to the app the
+  moment it begins.
+</p>
+
+<h2 id="browsers">Supported browsers</h2>
+<p>Chrome, Edge, Brave and Firefox.</p>
+
+<h2 id="set-up">Set it up</h2>
+<ol>
+  <li>
+    Open {{name}} at least once. Each time it starts, it tells every supported browser on this Mac
+    where to find it.
+  </li>
+  <li>Add the {{name}} extension to your browser from the browser's own extension store.</li>
+  <li>
+    Click the {{name}} button in the browser's toolbar. It should say
+    <kbd>APP CONNECTED</kbd>.
+  </li>
+</ol>
+<p>
+  In the app, <a href="settings.html#browsers">Settings</a> lists each browser and whether it is
+  ready.
+</p>
+
+<h2 id="catching">What happens when a download is caught</h2>
+<p>
+  The browser's own download is cancelled, and the file appears in {{name}} instead. A small notice
+  on the page says <kbd>SENT TO {{NAME}}</kbd> for six seconds. It has two buttons:
+</p>
+<ul>
+  <li><kbd>SHOW IN {{NAME}}</kbd> opens the app's window.</li>
+  <li>
+    <kbd>USE BROWSER INSTEAD</kbd> takes the download back: {{name}} drops it, and the browser
+    downloads the file as it normally would.
+  </li>
+</ul>
+<p>
+  Downloads from sites you are signed in to work too. The extension passes the app what the server
+  needs to recognise you; see <a href="privacy.html#extension">what the extension passes on</a>.
+</p>
+
+<h2 id="rules">Choose what is caught</h2>
+<p>
+  Click the {{name}} button in the toolbar, then <kbd>SETTINGS</kbd>, to open the capture rules.
+</p>
+<div class="table">
+  <table>
+    <thead>
+      <tr>
+        <th>Rule</th>
+        <th>What it does</th>
+        <th>Starts as</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><kbd>CATCH DOWNLOADS AUTOMATICALLY</kbd></td>
+        <td>When off, nothing is caught unless you ask with the right-click menu.</td>
+        <td>On</td>
+      </tr>
+      <tr>
+        <td><kbd>ONLY FILES LARGER THAN</kbd></td>
+        <td>Smaller files stay in the browser.</td>
+        <td>5 MB</td>
+      </tr>
+      <tr>
+        <td><kbd>FILE TYPES TO CATCH</kbd></td>
+        <td>Only files whose names end in one of these are caught.</td>
+        <td>zip, dmg, pkg, iso, pdf, mp4, mkv, mp3, tar.gz, 7z, exe</td>
+      </tr>
+      <tr>
+        <td><kbd>NEVER CATCH ON THESE SITES</kbd></td>
+        <td>Downloads from these sites always stay in the browser.</td>
+        <td>Empty</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<p>
+  The toolbar button also has two quick switches under <kbd>CATCH DOWNLOADS</kbd>:
+  <kbd>ALL SITES</kbd> turns catching on or off everywhere, and <kbd>THIS SITE</kbd> turns it off or
+  on for the site you are looking at.
+</p>
+
+<h2 id="right-click">Send one link yourself</h2>
+<p>
+  Right-click any link and choose <kbd>Download with {{name}}</kbd>. This works whatever the rules
+  say, so it is the way to send a small file or a type that is not on your list.
+</p>
+
+<h2 id="not-running">If the app is not running</h2>
+<p>
+  The toolbar button says <kbd>APP NOT FOUND</kbd>, and downloads stay in the browser as if the
+  extension were not there. Nothing is lost. Open {{name}}, then press <kbd>TRY AGAIN</kbd>.
+</p>
