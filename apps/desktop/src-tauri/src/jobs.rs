@@ -34,6 +34,8 @@ const SINGLE_CONNECTION_BYTES: u64 = 3 * 1024 * 1024;
 pub enum Kind {
     File,
     Video,
+    /// A torrent, from a magnet link. It runs in aria2, as a file does.
+    Torrent,
 }
 
 impl Kind {
@@ -41,15 +43,21 @@ impl Kind {
         match self {
             Self::File => "file",
             Self::Video => "video",
+            Self::Torrent => "torrent",
         }
     }
 
     fn parse(text: &str) -> Self {
-        if text == "video" {
-            Self::Video
-        } else {
-            Self::File
+        match text {
+            "video" => Self::Video,
+            "torrent" => Self::Torrent,
+            _ => Self::File,
         }
+    }
+
+    /// Whether aria2 runs this kind of job.
+    fn in_aria2(self) -> bool {
+        self != Self::Video
     }
 }
 
@@ -470,7 +478,7 @@ impl Manager {
         let judged_as = match (&job.kind, &job.video) {
             (Kind::Video, Some(video)) if video.audio_only => "audio.m4a".to_owned(),
             (Kind::Video, _) => "video.mp4".to_owned(),
-            (Kind::File, _) => name.clone(),
+            (Kind::File | Kind::Torrent, _) => name.clone(),
         };
         let dir = job
             .dir
@@ -613,7 +621,7 @@ impl Manager {
 
     async fn engine_status(&self, kind: Kind, engine_id: &str) -> Result<JobStatus, EngineError> {
         match kind {
-            Kind::File => match &self.files {
+            Kind::File | Kind::Torrent => match &self.files {
                 Some(engine) => engine.status(engine_id).await,
                 None => Err(EngineError::Transport(
                     "the file engine is not running".into(),
@@ -628,7 +636,7 @@ impl Manager {
 
     async fn engine_pause(&self, kind: Kind, engine_id: &str) -> Result<(), EngineError> {
         match kind {
-            Kind::File => match &self.files {
+            Kind::File | Kind::Torrent => match &self.files {
                 Some(engine) => engine.pause(engine_id).await,
                 None => Ok(()),
             },
@@ -645,7 +653,7 @@ impl Manager {
             return;
         };
         match kind {
-            Kind::File => {
+            Kind::File | Kind::Torrent => {
                 if let Some(engine) = &self.files {
                     let _ = engine.remove(&live.engine_id).await;
                 }
@@ -664,7 +672,7 @@ impl Manager {
         let id = job.view.id;
         if let Some(engine_id) = self.engine_id(id) {
             let woken = match (job.view.kind, &self.files, self.video_engine()) {
-                (Kind::File, Some(engine), _) => engine.resume(&engine_id).await,
+                (Kind::File | Kind::Torrent, Some(engine), _) => engine.resume(&engine_id).await,
                 (Kind::Video, _, Some(engine)) => engine.resume(&engine_id).await,
                 _ => Err(EngineError::Rejected("no engine".into())),
             };
@@ -689,7 +697,7 @@ impl Manager {
             video: job.video.clone(),
         };
         let engine_id = match job.view.kind {
-            Kind::File => match &self.files {
+            Kind::File | Kind::Torrent => match &self.files {
                 Some(engine) => engine.add(request).await?,
                 None => {
                     return Err(EngineError::Start(
@@ -737,7 +745,7 @@ impl Manager {
                         finished.push(done);
                     }
                 }
-                Err(EngineError::Transport(_)) if job.view.kind == Kind::File => {
+                Err(EngineError::Transport(_)) if job.view.kind.in_aria2() => {
                     file_engine_down = true;
                 }
                 // The engine no longer knows the job: ask it again.
@@ -835,7 +843,7 @@ impl Manager {
         // The new aria2 knows nothing of the speed cap either.
         self.apply_speed_limit().await;
         for job in self.load_all()? {
-            if job.view.kind == Kind::File {
+            if job.view.kind.in_aria2() {
                 // The new aria2 knows none of the old ids, paused ones included.
                 self.live.lock().expect("live lock").remove(&job.view.id);
                 if job.view.state == JobState::Active {

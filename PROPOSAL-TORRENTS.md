@@ -18,14 +18,14 @@ aria2 is also a middling torrent client. It has no automatic port mapping (UPnP 
 
 ## 3. Decisions needed from Isaac
 
-| # | Question | Recommendation |
-| --- | --- | --- |
-| 1 | Seeding after a download finishes | Stop when the download finishes by default. A setting lets the user seed to a 1.0 ratio. Uploading during the download stays on, because peers send less to clients that send nothing. |
-| 2 | Choosing files inside a torrent | Not in the first cut: download everything. A file checklist is the first follow-up. |
-| 3 | After the trial ends | Torrents are switched off, like the video grabber. |
-| 4 | A `.torrent` caught by the browser extension | Saved as an ordinary file, not started. The extension gets no torrent or magnet code, to keep store review simple. |
-| 5 | Where this sits in the milestones | A new milestone after M5, so it cannot delay store approval or launch. Say if you want it sooner. |
-| 6 | Payment provider and legal review | Ask both before any torrent code ships. Section 10 already has these items; torrents make them harder. |
+| #   | Question                                     | Recommendation                                                                                                                                                                         |
+| --- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Seeding after a download finishes            | Stop when the download finishes by default. A setting lets the user seed to a 1.0 ratio. Uploading during the download stays on, because peers send less to clients that send nothing. |
+| 2   | Choosing files inside a torrent              | Not in the first cut: download everything. A file checklist is the first follow-up.                                                                                                    |
+| 3   | After the trial ends                         | Torrents are switched off, like the video grabber.                                                                                                                                     |
+| 4   | A `.torrent` caught by the browser extension | Saved as an ordinary file, not started. The extension gets no torrent or magnet code, to keep store review simple.                                                                     |
+| 5   | Where this sits in the milestones            | A new milestone after M5, so it cannot delay store approval or launch. Say if you want it sooner.                                                                                      |
+| 6   | Payment provider and legal review            | Ask both before any torrent code ships. Section 10 already has these items; torrents make them harder.                                                                                 |
 
 ## 4. How it works
 
@@ -67,16 +67,16 @@ This is new for the app and the user should be told plainly.
 
 Set at launch, all aria2 options checked against the 1.37.0 manual:
 
-| Option | aria2 default | Proposed | Why |
-| --- | --- | --- | --- |
-| `bt-max-peers` | 55 | 120 | More sources per torrent |
-| `bt-request-peer-speed-limit` | 50K | 5M | Keep looking for more peers until the download is fast |
-| `enable-dht`, `enable-dht6` | on, unset | on, on | Peers without trackers, on IPv4 and IPv6 |
-| `enable-peer-exchange` | on | on | Peers share their peer lists |
-| `seed-time` | unset | 0 | Decision 1; changes if the user turns seeding on |
-| `max-overall-upload-limit` | none | none, with a setting | Capping upload too hard slows the download |
-| `bt-detach-seed-only` | off | on | Seeding does not take queue slots |
-| `bt-enable-lpd` | off | off | Avoids a permission prompt for little gain |
+| Option                        | aria2 default | Proposed             | Why                                                    |
+| ----------------------------- | ------------- | -------------------- | ------------------------------------------------------ |
+| `bt-max-peers`                | 55            | 120                  | More sources per torrent                               |
+| `bt-request-peer-speed-limit` | 50K           | 5M                   | Keep looking for more peers until the download is fast |
+| `enable-dht`, `enable-dht6`   | on, unset     | on, on               | Peers without trackers, on IPv4 and IPv6               |
+| `enable-peer-exchange`        | on            | on                   | Peers share their peer lists                           |
+| `seed-time`                   | unset         | 0                    | Decision 1; changes if the user turns seeding on       |
+| `max-overall-upload-limit`    | none          | none, with a setting | Capping upload too hard slows the download             |
+| `bt-detach-seed-only`         | off           | on                   | Seeding does not take queue slots                      |
+| `bt-enable-lpd`               | off           | off                  | Avoids a permission prompt for little gain             |
 
 The proposed numbers are starting points to measure in the spike, not known-good values.
 
@@ -116,14 +116,14 @@ Torrent search, RSS, creating torrents, per-file priorities, streaming while dow
 
 ## 10. Risks
 
-| Risk | Mitigation |
-| --- | --- |
-| Payment provider or legal review objects | Ask before building beyond the spike (decision 6) |
-| Users expect cloud-service speeds | Never promise them in copy; section 2 is the honest position |
-| Users do not realise their IP is visible and they upload | Say so on first torrent and in the privacy page |
-| aria2 is weak on thin swarms | Tuning in section 5; the engine trait allows a different torrent engine later |
-| Browser store reviewers object to torrents | The extension is untouched |
-| Notarisation or Gatekeeper treats the listening helper differently | Covered by the spike on a notarised build |
+| Risk                                                               | Mitigation                                                                    |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| Payment provider or legal review objects                           | Ask before building beyond the spike (decision 6)                             |
+| Users expect cloud-service speeds                                  | Never promise them in copy; section 2 is the honest position                  |
+| Users do not realise their IP is visible and they upload           | Say so on first torrent and in the privacy page                               |
+| aria2 is weak on thin swarms                                       | Tuning in section 5; the engine trait allows a different torrent engine later |
+| Browser store reviewers object to torrents                         | The extension is untouched                                                    |
+| Notarisation or Gatekeeper treats the listening helper differently | Covered by the spike on a notarised build                                     |
 
 ## 11. What was and was not checked
 

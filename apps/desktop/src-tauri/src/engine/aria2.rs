@@ -4,7 +4,7 @@
 //! is linked here.
 
 use std::io::{Read, Write};
-use std::net::{Ipv4Addr, TcpListener};
+use std::net::{Ipv4Addr, TcpListener, UdpSocket};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
@@ -25,7 +25,14 @@ const SHUTDOWN_GRACE: Duration = Duration::from_secs(8);
 /// 2 timed out, 6 network problem, 19 name lookup failed.
 const NETWORK_ERROR_CODES: [&str; 3] = ["2", "6", "19"];
 
-const STATUS_KEYS: [&str; 8] = [
+/// Torrent peers to hold per download, and the speed below which aria2 keeps
+/// looking for more. Starting points from PROPOSAL-TORRENTS.md, not yet measured.
+const BT_MAX_PEERS: u32 = 120;
+const BT_WANT_MORE_PEERS_BELOW: &str = "5M";
+
+const STATUS_KEYS: [&str; 10] = [
+    "bittorrent",
+    "followedBy",
     "errorCode",
     "gid",
     "status",
@@ -43,10 +50,25 @@ struct Process {
     secret: String,
 }
 
+/// What the engine may do beyond plain downloads.
+#[derive(Debug, Clone, Copy)]
+pub struct Aria2Options {
+    /// Find torrent peers through the DHT network. Off, a torrent only finds
+    /// peers through its own trackers, and nothing is sent anywhere else.
+    pub dht: bool,
+}
+
+impl Default for Aria2Options {
+    fn default() -> Self {
+        Self { dht: true }
+    }
+}
+
 // No `Debug`: this holds the RPC secret, which must never reach a log.
 pub struct Aria2Engine {
     binary: PathBuf,
     run_dir: PathBuf,
+    options: Aria2Options,
     http: reqwest::Client,
     process: RwLock<Process>,
     version: String,
@@ -58,16 +80,25 @@ impl Aria2Engine {
     /// `run_dir` briefly holds a private config file carrying the secret, so the
     /// secret never appears in the process list.
     pub async fn start(binary: &Path, run_dir: &Path) -> Result<Self, EngineError> {
+        Self::start_with(binary, run_dir, Aria2Options::default()).await
+    }
+
+    pub async fn start_with(
+        binary: &Path,
+        run_dir: &Path,
+        options: Aria2Options,
+    ) -> Result<Self, EngineError> {
         let http = reqwest::Client::builder()
             // Never send loopback RPC through a system proxy.
             .no_proxy()
             .timeout(Duration::from_secs(10))
             .build()
             .map_err(|e| EngineError::Start(format!("could not build the RPC client: {e}")))?;
-        let (process, version) = launch(binary, run_dir, &http).await?;
+        let (process, version) = launch(binary, run_dir, options, &http).await?;
         Ok(Self {
             binary: binary.to_owned(),
             run_dir: run_dir.to_owned(),
+            options,
             http,
             process: RwLock::new(process),
             version,
@@ -86,7 +117,7 @@ impl Aria2Engine {
         if matches!(process.child.try_wait(), Ok(None)) {
             return Ok(false);
         }
-        let (fresh, _) = launch(&self.binary, &self.run_dir, &self.http).await?;
+        let (fresh, _) = launch(&self.binary, &self.run_dir, self.options, &self.http).await?;
         *process = fresh;
         Ok(true)
     }
@@ -127,19 +158,35 @@ impl Aria2Engine {
         };
         rpc(&self.http, &endpoint, &secret, method, params).await
     }
+
+    /// The download to act on for `id`. A magnet link is first a small download
+    /// of the torrent's description, which aria2 then follows with a second
+    /// download for the files. Callers keep the first id; this finds the second.
+    async fn current(&self, id: &str) -> Result<String, EngineError> {
+        let reply = self
+            .call("aria2.tellStatus", vec![json!(id), json!(["followedBy"])])
+            .await?;
+        Ok(followed(&reply).unwrap_or(id).to_owned())
+    }
+}
+
+/// The download that took over from this one, if any.
+fn followed(reply: &Value) -> Option<&str> {
+    reply["followedBy"][0].as_str()
 }
 
 /// Starts one `aria2c` and waits until it answers.
 async fn launch(
     binary: &Path,
     run_dir: &Path,
+    options: Aria2Options,
     http: &reqwest::Client,
 ) -> Result<(Process, String), EngineError> {
     let mut last = EngineError::Start("aria2c was not started".into());
     // The free port is chosen here and bound by aria2 a moment later; another
     // process can take it in between, so try more than once.
     for _ in 0..START_ATTEMPTS {
-        match try_launch(binary, run_dir, http).await {
+        match try_launch(binary, run_dir, options, http).await {
             Ok(started) => return Ok(started),
             Err(error) => last = error,
         }
@@ -150,9 +197,11 @@ async fn launch(
 async fn try_launch(
     binary: &Path,
     run_dir: &Path,
+    options: Aria2Options,
     http: &reqwest::Client,
 ) -> Result<(Process, String), EngineError> {
     let port = free_local_port()?;
+    let (peer_port, dht_port) = free_torrent_ports()?;
     let secret = random_secret()?;
     let conf = SecretFile::create(run_dir, &format!("rpc-secret={secret}\n"))?;
 
@@ -186,6 +235,29 @@ async fn try_launch(
         .arg("--timeout=30")
         .arg("--max-file-not-found=3")
         .arg("--auto-save-interval=5")
+        // Torrents. Peers reach us on a random port; this and the DHT port
+        // are the only ones open beyond localhost.
+        .arg(format!("--listen-port={peer_port}"))
+        .arg(format!("--dht-listen-port={dht_port}"))
+        .arg(format!("--enable-dht={}", options.dht))
+        .arg(format!("--enable-dht6={}", options.dht))
+        .arg(format!(
+            "--dht-file-path={}",
+            run_dir.join("dht.dat").display()
+        ))
+        .arg(format!(
+            "--dht-file-path6={}",
+            run_dir.join("dht6.dat").display()
+        ))
+        .arg("--bt-enable-lpd=false")
+        .arg(format!("--bt-max-peers={BT_MAX_PEERS}"))
+        .arg(format!(
+            "--bt-request-peer-speed-limit={BT_WANT_MORE_PEERS_BELOW}"
+        ))
+        // A download is over when its files are complete: no seeding after.
+        .arg("--seed-time=0")
+        // A downloaded .torrent file stays a file; it is not started.
+        .arg("--follow-torrent=false")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -285,14 +357,17 @@ impl Engine for Aria2Engine {
     }
 
     async fn pause(&self, id: &str) -> Result<(), EngineError> {
+        let id = self.current(id).await?;
         self.call("aria2.pause", vec![json!(id)]).await.map(drop)
     }
 
     async fn resume(&self, id: &str) -> Result<(), EngineError> {
+        let id = self.current(id).await?;
         self.call("aria2.unpause", vec![json!(id)]).await.map(drop)
     }
 
     async fn remove(&self, id: &str) -> Result<(), EngineError> {
+        let id = &self.current(id).await?;
         // A running or waiting download is removed; a finished or failed one only
         // has a result record left to clear.
         match self.call("aria2.remove", vec![json!(id)]).await {
@@ -308,10 +383,19 @@ impl Engine for Aria2Engine {
     async fn status(&self, id: &str) -> Result<JobStatus, EngineError> {
         let mut keys: Vec<&str> = STATUS_KEYS.to_vec();
         keys.push("files");
-        let reply = self
+        let mut reply = self
             .call("aria2.tellStatus", vec![json!(id), json!(keys)])
             .await?;
-        Ok(parse_status(&reply))
+        if let Some(next) = followed(&reply).map(str::to_owned) {
+            reply = self
+                .call("aria2.tellStatus", vec![json!(next), json!(keys)])
+                .await?;
+        }
+        // The caller knows the download by the id it was given.
+        Ok(JobStatus {
+            id: id.to_owned(),
+            ..parse_status(&reply)
+        })
     }
 }
 
@@ -335,7 +419,7 @@ fn parse_status(reply: &Value) -> JobStatus {
     JobStatus {
         id: reply["gid"].as_str().unwrap_or_default().to_owned(),
         state,
-        name: file_name(&reply["files"]),
+        name: torrent_name(reply).unwrap_or_else(|| file_name(&reply["files"])),
         total_bytes: number("totalLength"),
         completed_bytes: number("completedLength"),
         speed_bps: if state == JobState::Active {
@@ -356,6 +440,7 @@ fn failure_message(code: &str) -> &'static str {
     use crate::strings::*;
     match code {
         "3" | "4" => FAIL_NOT_FOUND,
+        "12" => FAIL_TORRENT_DUPLICATE,
         "2" | "6" => FAIL_NETWORK,
         "19" => FAIL_NO_SERVER,
         "9" => FAIL_DISK_FULL,
@@ -369,11 +454,22 @@ fn failure_message(code: &str) -> &'static str {
     }
 }
 
+/// A torrent's own name, once its description has arrived.
+fn torrent_name(reply: &Value) -> Option<String> {
+    reply["bittorrent"]["info"]["name"]
+        .as_str()
+        .filter(|name| !name.is_empty())
+        .map(str::to_owned)
+}
+
 /// The saved file's name once aria2 knows it, otherwise the last part of the URL.
 fn file_name(files: &Value) -> String {
     let first = &files[0];
+    // While a magnet link's description is still being fetched, aria2 reports
+    // a stand-in path that is not a file name.
     let from_path = first["path"]
         .as_str()
+        .filter(|p| !p.starts_with("[METADATA]"))
         .and_then(|p| Path::new(p).file_name())
         .map(|n| n.to_string_lossy().into_owned());
     let from_uri = || {
@@ -397,6 +493,19 @@ fn free_local_port() -> Result<u16, EngineError> {
         .and_then(|listener| listener.local_addr())
         .map(|addr| addr.port())
         .map_err(|e| EngineError::Start(format!("no free local port: {e}")))
+}
+
+/// A free TCP port for torrent peers and a free UDP port for DHT. These face
+/// the network, unlike the RPC port.
+fn free_torrent_ports() -> Result<(u16, u16), EngineError> {
+    let failed = |e: std::io::Error| EngineError::Start(format!("no free port for torrents: {e}"));
+    let peers = TcpListener::bind((Ipv4Addr::UNSPECIFIED, 0))
+        .and_then(|listener| listener.local_addr())
+        .map_err(failed)?;
+    let dht = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0))
+        .and_then(|socket| socket.local_addr())
+        .map_err(failed)?;
+    Ok((peers.port(), dht.port()))
 }
 
 /// 32 bytes from the OS random source, as hex.

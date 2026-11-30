@@ -20,6 +20,12 @@ function meta(job: Job): string {
       ? formatSize(job.state === "done" ? job.totalBytes : job.completedBytes)
       : strings.row.progress(formatSize(job.completedBytes), formatSize(job.totalBytes));
   if (job.kind === "video") return `${size} · ${strings.row.video}`;
+  if (job.kind === "torrent") {
+    // Until the torrent's description arrives, not even its size is known.
+    if (job.state === "active" && job.totalBytes <= 0) return strings.row.findingTorrent;
+    const peers = job.state === "active" && job.connections > 0;
+    return `${size} · ${peers ? strings.row.peers(job.connections) : strings.row.torrent}`;
+  }
   // A file that is not moving shows its category, as the design does.
   if (job.state !== "active" || job.connections <= 0) {
     return job.category ? `${size} · ${job.category.toUpperCase()}` : size;

@@ -13,16 +13,16 @@ These come from store policy, licensing and security. Do not trade them away for
 
 1. **The extension has no video code.** No video-site detection, no lists of video hosts, no media sniffing. It only hands ordinary file downloads to the app.
 2. **No site-specific extraction code anywhere.** Video support is yt-dlp, called as a separate process, and nothing more.
-3. **No video site is named in user-facing text:** UI strings, extension listing, help pages, website, changelog, screenshots.
+3. **No video site, torrent site, tracker or indexer is named in user-facing text:** UI strings, extension listing, help pages, website, changelog, screenshots.
 4. **Never attempt DRM-protected streams.**
 5. **Only `aria2c` ships inside the app bundle.** yt-dlp, Deno and ffmpeg are fetched at runtime into Application Support, over HTTPS, and verified against a checksum before they are executed.
 6. **GPL and LGPL tools stay separate processes.** Never link aria2 or ffmpeg code into our binaries.
 7. **Engines sit behind the one Rust trait** in `PLAN.md` section 4. The UI and job manager never call aria2 or yt-dlp directly.
 8. **The queue lives in Rust.** Downloads must keep running with no window open. The UI only sends commands and renders events.
-9. **aria2's RPC binds to 127.0.0.1** on a random port with a new random secret on every launch.
+9. **aria2's RPC binds to 127.0.0.1** on a random port with a new random secret on every launch. The BitTorrent peer and DHT ports are the only ports open beyond localhost.
 10. **Cookies and auth headers** stay in memory and the job row, are never written to logs, and are deleted when the job finishes.
-11. **No network calls from the app** except downloads the user started, licence activation, update checks and tool fetches. No analytics. Crash reports are opt-in.
-12. **No BitTorrent or magnet support** in v1.
+11. **No network calls from the app** except downloads the user started (for a torrent, that includes its peer, tracker and DHT traffic), licence activation, update checks and tool fetches. No analytics. Crash reports are opt-in.
+12. **BitTorrent and magnet support is aria2 only, in the app only.** The extension has no torrent or magnet code. No torrent search and no built-in tracker lists.
 13. **Never handle secrets.** Do not ask for, store or print Apple certificates, signing keys, the updater key, or payment keys. Write scripts that read them from environment variables; Isaac runs those scripts.
 
 ## How to work

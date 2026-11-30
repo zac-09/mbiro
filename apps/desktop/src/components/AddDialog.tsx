@@ -74,8 +74,11 @@ export function AddDialog({ initialUrl, onClose }: Props) {
     return () => void unlisten.then((stop) => stop());
   }, []);
 
+  // A magnet link is a torrent whatever the switch says; the switch is hidden.
+  const magnet = /^magnet:/i.test(url.trim());
   // A video page is looked up once the link has stopped changing.
-  const probeable = kind === "video" && toolsReady && /^https?:\/\/\S+\.\S+/i.test(url.trim());
+  const probeable =
+    !magnet && kind === "video" && toolsReady && /^https?:\/\/\S+\.\S+/i.test(url.trim());
   useEffect(() => {
     if (!probeable) return;
     const link = url.trim();
@@ -133,7 +136,7 @@ export function AddDialog({ initialUrl, onClose }: Props) {
     setError(null);
     const info = found !== null && found !== "reading" ? found : null;
     const added =
-      kind !== "video"
+      magnet || kind !== "video"
         ? api.add(link, dir, connections)
         : info?.kind === "playlist"
           ? api.addPlaylist(
@@ -163,7 +166,7 @@ export function AddDialog({ initialUrl, onClose }: Props) {
     </button>
   );
 
-  const needsTools = kind === "video" && !toolsReady;
+  const needsTools = !magnet && kind === "video" && !toolsReady;
   const nothingTicked =
     found !== null &&
     found !== "reading" &&
@@ -211,15 +214,22 @@ export function AddDialog({ initialUrl, onClose }: Props) {
           />
         </div>
 
-        <div className="flex items-center gap-3" role="group" aria-label={strings.add.type}>
-          <span className={`${fieldLabel} flex-auto`}>{strings.add.type}</span>
-          <div className="flex">
-            {side("file", strings.add.file)}
-            {side("video", strings.add.video)}
+        {magnet ? (
+          <div className="flex flex-col gap-2 border-y border-rule-strong py-3">
+            <span className={fieldLabel}>{strings.add.torrent}</span>
+            <p className="m-0 text-[12.5px] leading-[1.5] text-soft">{strings.add.torrentNote}</p>
           </div>
-        </div>
+        ) : (
+          <div className="flex items-center gap-3" role="group" aria-label={strings.add.type}>
+            <span className={`${fieldLabel} flex-auto`}>{strings.add.type}</span>
+            <div className="flex">
+              {side("file", strings.add.file)}
+              {side("video", strings.add.video)}
+            </div>
+          </div>
+        )}
 
-        {kind === "file" && (
+        {!magnet && kind === "file" && (
           <div className="flex items-center gap-3">
             <label htmlFor="add-connections" className={`${fieldLabel} flex-auto`}>
               {strings.add.connections}

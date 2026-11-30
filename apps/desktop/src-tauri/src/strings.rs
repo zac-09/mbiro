@@ -2,7 +2,12 @@
 
 pub const ENGINE_NOT_RUNNING: &str = "The download engine is not running. Restart the app.";
 pub const URL_INVALID: &str = "That does not look like a link. Check it and try again.";
-pub const URL_SCHEME_UNSUPPORTED: &str = "Only http and https links can be downloaded.";
+pub const URL_SCHEME_UNSUPPORTED: &str = "Only http, https and magnet links can be downloaded.";
+pub const MAGNET_INVALID: &str = "That magnet link is incomplete. Copy it again.";
+/// What a torrent is called in the list until its own name arrives.
+pub const TORRENT_PLACEHOLDER: &str = "Torrent";
+pub const FAIL_TORRENT_DUPLICATE: &str =
+    "This torrent is already downloading. Remove the other one first.";
 pub const REQUEST_INVALID: &str = "The download request could not be read.";
 pub const TOOLS_MISSING: &str = "The video tools are not installed yet. Fetch them first.";
 pub const TOOLS_BUSY: &str = "The video tools are already being fetched.";
@@ -74,3 +79,4 @@ pub const ACK_YT_DLP_ROLE: &str =
 pub const ACK_DENO_ROLE: &str = "Runs the scripts yt-dlp needs for some pages.";
 pub const ACK_FFMPEG_ROLE: &str = "Joins separate video and sound into one file.";
 pub const TRIAL_ENDED_VIDEO: &str = "The trial has ended. Video downloads need a licence.";
+pub const TRIAL_ENDED_TORRENT: &str = "The trial has ended. Torrent downloads need a licence.";

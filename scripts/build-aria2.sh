@@ -49,14 +49,16 @@ build_arch() {
     cd "${src}"
     # TLS and hashing come from the system (AppleTLS, CommonCrypto), zlib from
     # the SDK. Everything that would pull in a non-system library is off.
-    # BitTorrent and Metalink are compiled out: they are not in v1.
+    # BitTorrent is on and needs no library of its own here: hashing comes
+    # from CommonCrypto, and aria2 uses its built-in bignum and ARC4 code
+    # when no crypto library is given. Metalink is compiled out.
     # --with-ca-bundle is irrelevant: AppleTLS uses the system trust store.
     ./configure \
       --build="$(uname -m | sed 's/arm64/aarch64/')-apple-darwin" \
       --host="${host}" \
       --disable-dependency-tracking \
       --disable-nls \
-      --disable-bittorrent \
+      --enable-bittorrent \
       --disable-metalink \
       --enable-websocket \
       --with-appletls \
@@ -110,5 +112,10 @@ otool -L "${UNIVERSAL}"
 
 # Run whichever slice this machine can execute.
 "${UNIVERSAL}" --version | head -12
+
+if ! "${UNIVERSAL}" --version | grep -q '^Enabled Features:.*BitTorrent'; then
+  echo "error: aria2c was built without BitTorrent" >&2
+  exit 1
+fi
 
 echo "==> Done: ${UNIVERSAL}"

@@ -48,7 +48,9 @@ export function MenuBar() {
           <div className="flex flex-col gap-1">
             <span className={fieldLabel}>{strings.menuBar.linkCopied}</span>
             <span className="line-clamp-2 text-[12.5px] [overflow-wrap:anywhere]">
-              {copied.replace(/^https?:\/\//, "")}
+              {/^magnet:/i.test(copied)
+                ? strings.menuBar.magnetLink
+                : copied.replace(/^https?:\/\//, "")}
             </span>
           </div>
           <button

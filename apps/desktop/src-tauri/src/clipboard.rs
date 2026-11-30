@@ -46,10 +46,18 @@ pub fn copied_text() -> Option<String> {
     None
 }
 
-/// The link in a piece of copied text, if the text is exactly one http or https link.
+/// The link in a piece of copied text, if the text is exactly one http, https
+/// or magnet link.
 pub fn link_in(text: &str) -> Option<String> {
     let text = text.trim();
-    if text.is_empty() || text.len() > MAX_LINK || text.contains(char::is_whitespace) {
+    if text.is_empty() || text.contains(char::is_whitespace) {
+        return None;
+    }
+    if crate::torrent::looks_like_magnet(text) {
+        let url = Url::parse(text).ok()?;
+        return crate::torrent::is_magnet(&url).then(|| url.into());
+    }
+    if text.len() > MAX_LINK {
         return None;
     }
     let url = Url::parse(text).ok()?;
@@ -72,6 +80,9 @@ mod tests {
             Some("http://example.com/")
         );
         assert_eq!(link_in("see https://example.com/a.zip"), None);
+        let magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567";
+        assert_eq!(link_in(magnet).as_deref(), Some(magnet));
+        assert_eq!(link_in("magnet:?dn=no-hash"), None);
         assert_eq!(link_in("hunter2"), None);
         assert_eq!(link_in("magnet:?xt=urn:btih:0"), None);
         assert_eq!(link_in("file:///etc/passwd"), None);

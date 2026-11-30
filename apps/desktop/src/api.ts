@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 
 /** Mirrors `JobView` in src-tauri/src/jobs.rs. */
 export type JobState = "queued" | "active" | "paused" | "done" | "failed";
-export type JobKind = "file" | "video";
+export type JobKind = "file" | "video" | "torrent";
 
 export interface Job {
   id: number;
@@ -205,6 +205,7 @@ export const api = {
   resumeAll: () => invoke<null>("resume_all"),
   showFile: (id: number) => invoke<null>("show_file", { id }),
   openMainWindow: () => invoke<null>("open_main_window"),
+  takeOpenedMagnet: () => invoke<string | null>("take_opened_magnet"),
   copiedLink: () => invoke<string | null>("copied_link"),
   useCopiedLink: () => invoke<null>("use_copied_link"),
   toolsStatus: () => invoke<ToolStatus[]>("tools_status"),

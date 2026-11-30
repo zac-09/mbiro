@@ -3,7 +3,8 @@
 <!-- Merged into the app's Info.plist by the Tauri bundler. It claims the URL
      scheme the licence email's activation link uses. The scheme is a
      placeholder, and must match URL_SCHEME in crates/common/src/constants.rs;
-     a test in src/licence.rs checks that it does. -->
+     a test in src/licence.rs checks that it does. It also offers the app as a
+     handler for magnet links, so one clicked in any browser can open here. -->
 <plist version="1.0">
 <dict>
   <key>CFBundleURLTypes</key>
@@ -14,6 +15,16 @@
       <key>CFBundleURLSchemes</key>
       <array>
         <string>mbiro</string>
+      </array>
+    </dict>
+    <dict>
+      <key>CFBundleURLName</key>
+      <string>dev.mbiro.app.magnet</string>
+      <key>CFBundleTypeRole</key>
+      <string>Viewer</string>
+      <key>CFBundleURLSchemes</key>
+      <array>
+        <string>magnet</string>
       </array>
     </dict>
   </array>

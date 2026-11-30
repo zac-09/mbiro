@@ -39,6 +39,9 @@ export const strings = {
     progress: (done: string, total: string) => `${done} / ${total}`,
     connections: (n: number) => `${n} CONN`,
     video: "VIDEO",
+    torrent: "TORRENT",
+    peers: (n: number) => (n === 1 ? "1 PEER" : `${n} PEERS`),
+    findingTorrent: "FINDING THE TORRENT",
     mayNotResume: "MAY NOT RESUME",
     stateLabel: {
       queued: "queued",
@@ -143,7 +146,7 @@ export const strings = {
     section: "LICENCE",
     statusName: "STATUS",
     expiredHelp:
-      "Without a licence: one download at a time, two connections each, and no video downloads.",
+      "Without a licence: one download at a time, two connections each, and no video or torrent downloads.",
     trialHelp: "Everything is switched on during the trial.",
     remove: "REMOVE LICENCE",
   },
@@ -165,7 +168,7 @@ export const strings = {
     ready: "READY FOR THE EXTENSION",
     notConnected: "NOT CONNECTED",
     trialHeading: (days: number) => `YOUR ${days}-DAY TRIAL HAS STARTED`,
-    trialBody: `Everything is switched on while you try ${PRODUCT_NAME}. After the trial, without a licence, it keeps working with limits: one download at a time, two connections each, and no video downloads. You can enter a licence key at any time from the bottom of the window.`,
+    trialBody: `Everything is switched on while you try ${PRODUCT_NAME}. After the trial, without a licence, it keeps working with limits: one download at a time, two connections each, and no video or torrent downloads. You can enter a licence key at any time from the bottom of the window.`,
     trialEnded: "THE TRIAL HAS ENDED",
     licensedHeading: "YOU HAVE A LICENCE",
   },
@@ -173,6 +176,7 @@ export const strings = {
   menuBar: {
     openWindow: "OPEN WINDOW",
     linkCopied: "LINK COPIED",
+    magnetLink: "Magnet link",
     downloadLink: "DOWNLOAD THIS LINK",
     summary: (active: number, paused: number, failed: number, more: number) => {
       const parts = [
@@ -198,6 +202,9 @@ export const strings = {
     cancel: "CANCEL",
     download: "DOWNLOAD",
     reading: "READING THE PAGE…",
+    torrent: "TORRENT",
+    torrentNote:
+      "A torrent comes from other people's computers. They can see your IP address, and the app sends them parts of the files while it downloads. It stops sending when the download finishes.",
     thumbnail: "THUMBNAIL",
     videoMeta: (length: string | null, host: string) =>
       ["VIDEO", length, host.toUpperCase()].filter(Boolean).join(" · "),

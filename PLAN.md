@@ -29,12 +29,13 @@ In v1:
 4. A video grabber: paste a link or copy it to the clipboard, pick a quality, download.
 5. Trial, licence key activation, and auto-update.
 6. Menu bar item with live progress, and a notification on completion.
+7. Torrent downloads from a magnet link or a `.torrent` file, through aria2. Added after the first plan; see `PROPOSAL-TORRENTS.md`.
 
 Not in v1 (do not build, do not scaffold):
 
 - Safari extension.
 - Scheduler, site grabber, on-page video overlay.
-- BitTorrent and magnet links, even though aria2 supports them.
+- Torrent search, tracker lists, torrent creation, choosing files inside a torrent, port mapping.
 - Windows and Linux builds.
 - Accounts or cloud sync. The app works offline apart from licence activation and update checks.
 
@@ -82,6 +83,8 @@ The app does not download files itself in v1. A Rust job manager owns the queue 
 - **Fallback:** if a server ignores `Range`, the job drops to one connection and the UI says resume is unavailable.
 
 The job manager talks to engines through one Rust trait (`add`, `pause`, `resume`, `remove`, `status`). aria2 and yt-dlp are two implementations. A native Rust engine may replace aria2 later without touching the UI.
+
+**Torrents** run in the same `aria2c` process, behind the same trait. A magnet link goes in through `aria2.addUri`; aria2 fetches the torrent's metadata as one download and then creates a second for the files, and the engine follows that link so the job manager sees one job. A job is done when its files are complete. Seeding after that is off by default, with a setting to seed to a 1.0 ratio. Torrents are switched off when the trial ends, like the video grabber. The extension has no torrent code: a `.torrent` it catches is saved as an ordinary file.
 
 To settle in M0: aria2 publishes no ready-made macOS binary, so `scripts/build-aria2.sh` builds a static universal `aria2c`. Check aria2's current release state before committing to it.
 
@@ -185,7 +188,7 @@ The extensions ship through the Chrome Web Store and Firefox Add-ons. The websit
 - [ ] Privacy policy: the app sends only licence activation and update checks.
 - [ ] Takedown contact published.
 - [ ] Current Chrome Web Store and Firefox Add-ons policies read against the extension.
-- [ ] Payment provider confirms in writing that the product is acceptable.
+- [ ] Payment provider confirms in writing that the product is acceptable, torrent downloads included.
 - [ ] Legal review of the licensing and terms items.
 
 ## 11. Repo layout and tooling
@@ -227,8 +230,13 @@ Work one milestone at a time. Stop and report when its "done when" is met.
 | M4 Selling | Trial, licence keys, activation function, checkout, updater, release pipeline | A test purchase emails a key that activates a notarised build, which then updates itself |
 | M5 Private beta | Fixes from testers, onboarding, help pages, store submissions | Seven days with no data-loss bug, and both extensions approved |
 | M6 Launch | Website, legal pages | The legal checklist is fully ticked and the buy button is live |
+| M7 Torrents | Magnet links and `.torrent` files through the aria2 engine, seeding setting, help and privacy text | A magnet link and a `.torrent` file each download a multi-file torrent of 2 GB or more that survives pause, quit, relaunch and a dropped network, and finishes with every piece verified, on a notarised build |
 
-M2 and M3 are independent after M1 and can swap order.
+M2 and M3 are independent after M1 and can swap order. Isaac chose to build M7 without waiting for the payment provider and the legal review; both still have to agree to torrents before launch (section 10).
+
+**M7 spike.** If it fails, stop and report.
+
+- [x] **Spike 5, torrents:** rebuild `aria2c` with BitTorrent on and still only system libraries linked, download one torrent from a magnet link through the existing engine, quit mid-download, relaunch, and see it resume.
 
 ## 13. M0: the four spikes
 
@@ -260,3 +268,7 @@ Ask rather than guess when work depends on one of these.
 | GPL obligations handled wrongly | Separate executables, published source and notices, legal review |
 | aria2 stops being maintained | Engine sits behind one trait |
 | Tools fail to run under Gatekeeper | Proved or disproved in spike 3 |
+| Payment provider or legal review objects to torrents | Both asked before launch; torrents sit behind one job kind and can be switched off |
+| Users expect cloud-service torrent speeds | Never promised in copy; speed depends on the swarm and the user's line |
+| Users do not realise a torrent shows their IP address to peers and uploads | Said on the first torrent and in the privacy page |
+| aria2 is weak on thinly seeded torrents (no port mapping, no uTP) | Tuned peer settings; the engine trait allows another torrent engine later |

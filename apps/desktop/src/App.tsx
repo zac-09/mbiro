@@ -95,6 +95,14 @@ function Downloads() {
     return () => void unlisten.then((stop) => stop());
   }, []);
 
+  // A magnet link clicked in a browser may have launched the app, and so
+  // arrived before this window was listening: ask once.
+  useEffect(() => {
+    void api.takeOpenedMagnet().then((link) => {
+      if (link) setAdding(link);
+    });
+  }, []);
+
   // The link in the licence email opens the app with the key. It may have
   // arrived before this window was listening, so ask once as well.
   useEffect(() => {
@@ -126,7 +134,7 @@ function Downloads() {
     const onPaste = (event: ClipboardEvent) => {
       if (event.target instanceof HTMLInputElement) return;
       const text = event.clipboardData?.getData("text").trim() ?? "";
-      if (/^https?:\/\/\S+$/i.test(text)) setAdding(text);
+      if (/^(https?:\/\/|magnet:\?)\S+$/i.test(text)) setAdding(text);
     };
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);

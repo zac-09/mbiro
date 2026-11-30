@@ -14,6 +14,7 @@ pub mod settings;
 mod shell;
 mod strings;
 pub mod tools;
+mod torrent;
 pub mod update;
 pub mod video;
 
@@ -98,10 +99,12 @@ fn list_downloads(state: State<'_, AppState>) -> Result<Vec<JobView>, String> {
 enum AddError {
     InvalidUrl,
     UnsupportedScheme,
+    BadMagnet,
     InvalidContext,
     EngineDown,
     ToolsMissing,
-    NeedsLicence,
+    /// The trial is over; the message says what needs a licence.
+    NeedsLicence(&'static str),
     BadFolder,
     Storage(String),
 }
@@ -112,10 +115,11 @@ impl AddError {
         match self {
             Self::InvalidUrl => strings::URL_INVALID.to_owned(),
             Self::UnsupportedScheme => strings::URL_SCHEME_UNSUPPORTED.to_owned(),
+            Self::BadMagnet => strings::MAGNET_INVALID.to_owned(),
             Self::InvalidContext => strings::REQUEST_INVALID.to_owned(),
             Self::EngineDown => strings::ENGINE_NOT_RUNNING.to_owned(),
             Self::ToolsMissing => strings::TOOLS_MISSING.to_owned(),
-            Self::NeedsLicence => strings::TRIAL_ENDED_VIDEO.to_owned(),
+            Self::NeedsLicence(what) => what.to_owned(),
             Self::BadFolder => strings::FOLDER_MISSING.to_owned(),
             Self::Storage(reason) => reason,
         }
@@ -124,9 +128,11 @@ impl AddError {
     /// What the extension is told.
     fn code(&self) -> ipc::RefusalCode {
         match self {
-            Self::InvalidUrl | Self::UnsupportedScheme => ipc::RefusalCode::UnsupportedUrl,
+            Self::InvalidUrl | Self::UnsupportedScheme | Self::BadMagnet => {
+                ipc::RefusalCode::UnsupportedUrl
+            }
             Self::InvalidContext => ipc::RefusalCode::InvalidMessage,
-            Self::EngineDown | Self::ToolsMissing | Self::NeedsLicence => {
+            Self::EngineDown | Self::ToolsMissing | Self::NeedsLicence(_) => {
                 ipc::RefusalCode::EngineUnavailable
             }
             Self::BadFolder | Self::Storage(_) => ipc::RefusalCode::Rejected,
@@ -170,8 +176,11 @@ struct DownloadSpec {
 /// The one way a download enters the queue, whether asked for by the window or a browser.
 fn queue_download(state: &AppState, spec: DownloadSpec) -> Result<i64, AddError> {
     let url = Url::parse(spec.url.trim()).map_err(|_| AddError::InvalidUrl)?;
-    if !matches!(url.scheme(), "http" | "https") {
-        return Err(AddError::UnsupportedScheme);
+    match spec.kind {
+        Kind::Torrent if !torrent::is_magnet(&url) => return Err(AddError::BadMagnet),
+        Kind::Torrent => {}
+        _ if !matches!(url.scheme(), "http" | "https") => return Err(AddError::UnsupportedScheme),
+        _ => {}
     }
     let BrowserContext {
         referrer,
@@ -187,8 +196,15 @@ fn queue_download(state: &AppState, spec: DownloadSpec) -> Result<i64, AddError>
         return Err(AddError::InvalidContext);
     }
     match spec.kind {
-        Kind::File if state.manager.file_engine().is_none() => return Err(AddError::EngineDown),
-        Kind::Video if state.manager.restricted() => return Err(AddError::NeedsLicence),
+        Kind::Torrent if state.manager.restricted() => {
+            return Err(AddError::NeedsLicence(strings::TRIAL_ENDED_TORRENT))
+        }
+        Kind::File | Kind::Torrent if state.manager.file_engine().is_none() => {
+            return Err(AddError::EngineDown)
+        }
+        Kind::Video if state.manager.restricted() => {
+            return Err(AddError::NeedsLicence(strings::TRIAL_ENDED_VIDEO))
+        }
         Kind::Video if !state.manager.has_video_engine() => return Err(AddError::ToolsMissing),
         _ => {}
     }
@@ -214,6 +230,24 @@ fn queue_download(state: &AppState, spec: DownloadSpec) -> Result<i64, AddError>
     state.manager.add(job).map_err(AddError::Storage)
 }
 
+/// A magnet link from the add dialog, as a torrent to queue.
+fn torrent_spec(link: String, dir: Option<String>) -> DownloadSpec {
+    let title = Url::parse(link.trim())
+        .ok()
+        .and_then(|url| torrent::name_in(&url))
+        .unwrap_or_else(|| strings::TORRENT_PLACEHOLDER.to_owned());
+    DownloadSpec {
+        kind: Kind::Torrent,
+        url: link,
+        dir,
+        filename: None,
+        connections: None,
+        context: BrowserContext::default(),
+        video: None,
+        title: Some(title),
+    }
+}
+
 #[tauri::command]
 fn add_download(
     state: State<'_, AppState>,
@@ -221,6 +255,9 @@ fn add_download(
     dir: Option<String>,
     connections: Option<u8>,
 ) -> Result<i64, String> {
+    if torrent::looks_like_magnet(&url) {
+        return queue_download(&state, torrent_spec(url, dir)).map_err(AddError::message);
+    }
     let spec = DownloadSpec {
         kind: Kind::File,
         url,
@@ -464,6 +501,32 @@ fn open_licence_link(app: &AppHandle, link: &url::Url) {
     *app.state::<LicenceLink>().0.lock().expect("link lock") = Some(key);
     shell::show_main_window(app);
     let _ = app.emit_to(constants::MAIN_WINDOW, constants::LICENCE_LINK_EVENT, ());
+}
+
+/// A magnet link clicked in a browser, until the main window takes it. Kept
+/// apart from the rest of the state for the same reason as [`LicenceLink`].
+#[derive(Default)]
+struct OpenedMagnet(Mutex<Option<String>>);
+
+/// A magnet link was opened. It goes to the add dialog, where the user
+/// confirms it; nothing starts by itself.
+fn open_magnet_link(app: &AppHandle, link: &url::Url) {
+    if !torrent::is_magnet(link) {
+        return;
+    }
+    *app.state::<OpenedMagnet>().0.lock().expect("magnet lock") = Some(link.to_string());
+    shell::show_main_window(app);
+    let _ = app.emit_to(
+        constants::MAIN_WINDOW,
+        constants::OPEN_ADD_EVENT,
+        link.as_str(),
+    );
+}
+
+/// Hands the main window a magnet link that arrived before it was listening, once.
+#[tauri::command]
+fn take_opened_magnet(link: State<'_, OpenedMagnet>) -> Option<String> {
+    link.0.lock().expect("magnet lock").take()
 }
 
 /// Hands the main window the key an activation link brought, once. A Mac that
@@ -1047,6 +1110,7 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(LicenceLink::default())
+        .manage(OpenedMagnet::default())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             let started = tauri::async_runtime::block_on(async {
@@ -1117,6 +1181,7 @@ pub fn run() {
             enter_licence,
             remove_licence,
             take_licence_link,
+            take_opened_magnet,
             update_status,
             check_for_update,
             install_update,
@@ -1161,11 +1226,12 @@ pub fn run() {
         }
         #[cfg(target_os = "macos")]
         RunEvent::Reopen { .. } => shell::show_main_window(app),
-        // A link with our scheme was clicked (Info.plist claims the scheme).
+        // A link with one of our schemes was clicked (Info.plist claims them).
         #[cfg(target_os = "macos")]
         RunEvent::Opened { urls } => {
             for link in &urls {
                 open_licence_link(app, link);
+                open_magnet_link(app, link);
             }
         }
         RunEvent::Exit => {

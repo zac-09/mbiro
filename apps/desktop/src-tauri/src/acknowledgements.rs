@@ -168,7 +168,7 @@ mod tests {
         assert!(aria2.contains("GNU GENERAL PUBLIC LICENSE"));
         assert!(aria2.contains("Version 2, June 1991"));
         assert!(aria2.contains(ARIA2_SHA256));
-        assert!(aria2.contains("--disable-bittorrent"));
+        assert!(aria2.contains("--enable-bittorrent"));
         for font in &all[1..3] {
             assert!(font
                 .text

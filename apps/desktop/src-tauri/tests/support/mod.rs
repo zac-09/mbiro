@@ -7,6 +7,8 @@
 // Each test file uses its own part of this module.
 #![allow(dead_code)]
 
+pub mod swarm;
+
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -124,7 +126,7 @@ struct Connection {
 }
 
 /// Bytes that differ along the whole body, so a misplaced segment is caught.
-fn pattern(size: usize) -> Vec<u8> {
+pub fn pattern(size: usize) -> Vec<u8> {
     let mut state: u32 = 0x9E37_79B9;
     (0..size)
         .map(|_| {
