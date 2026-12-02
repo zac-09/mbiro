@@ -19,10 +19,10 @@ These come from store policy, licensing and security. Do not trade them away for
 6. **GPL and LGPL tools stay separate processes.** Never link aria2 or ffmpeg code into our binaries.
 7. **Engines sit behind the one Rust trait** in `PLAN.md` section 4. The UI and job manager never call aria2 or yt-dlp directly.
 8. **The queue lives in Rust.** Downloads must keep running with no window open. The UI only sends commands and renders events.
-9. **aria2's RPC binds to 127.0.0.1** on a random port with a new random secret on every launch. The BitTorrent peer and DHT ports are the only ports open beyond localhost.
+9. **aria2's RPC binds to 127.0.0.1** on a random port with a new random secret on every launch. The BitTorrent peer and DHT ports are the only ports open beyond localhost, and the only ports the router is ever asked to forward.
 10. **Cookies and auth headers** stay in memory and the job row, are never written to logs, and are deleted when the job finishes.
-11. **No network calls from the app** except downloads the user started (for a torrent, that includes its peer, tracker and DHT traffic), licence activation, update checks and tool fetches. No analytics. Crash reports are opt-in.
-12. **BitTorrent and magnet support is aria2 only, in the app only.** The extension has no torrent or magnet code. No torrent search and no built-in tracker lists. The one exception to "aria2 only": before a torrent starts, the core may ask a DHT starting node for other nodes and save them as aria2's routing table, because aria2 cannot build its first one. That code never asks about a torrent and never downloads.
+11. **No network calls from the app** except downloads the user started (for a torrent, that includes its peer, tracker and DHT traffic, and asking the router to forward its ports), licence activation, update checks and tool fetches. No analytics. Crash reports are opt-in.
+12. **BitTorrent and magnet support is aria2 only, in the app only.** The extension has no torrent or magnet code. No torrent search and no built-in tracker lists. Two exceptions to "aria2 only", both things aria2 cannot do for itself. Before a torrent starts, the core may ask a DHT starting node for other nodes and save them as aria2's routing table. Once a torrent has started, the core may ask the router (NAT-PMP, then UPnP) to forward aria2's two torrent ports, and must ask it to stop on quit. Neither piece of code asks about a torrent or downloads anything.
 13. **Never handle secrets.** Do not ask for, store or print Apple certificates, signing keys, the updater key, or payment keys. Write scripts that read them from environment variables; Isaac runs those scripts.
 
 ## How to work

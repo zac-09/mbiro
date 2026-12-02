@@ -7,6 +7,10 @@
      handler for magnet links, so one clicked in any browser can open here. -->
 <plist version="1.0">
 <dict>
+  <!-- Shown by macOS if it asks the user to allow access to the local
+       network, which asking the router to forward the torrent ports needs. -->
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>Asks your router to let torrent peers reach this Mac, so torrents start sooner.</string>
   <key>CFBundleURLTypes</key>
   <array>
     <dict>

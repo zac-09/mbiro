@@ -5,6 +5,7 @@
 
 pub mod aria2;
 mod dht;
+mod portmap;
 pub mod ytdlp;
 
 use std::fmt;

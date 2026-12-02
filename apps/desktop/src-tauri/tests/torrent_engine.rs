@@ -84,7 +84,7 @@ async fn a_magnet_link_downloads_pauses_and_resumes_after_a_relaunch() {
     let engine = Aria2Engine::start_with(
         &aria2_binary(),
         &root.join("run"),
-        Aria2Options { dht: false },
+        Aria2Options::local_only(),
     )
     .await
     .expect("start engine");

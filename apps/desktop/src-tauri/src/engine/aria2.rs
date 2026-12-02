@@ -13,6 +13,7 @@ use serde_json::{json, Value};
 use tokio::process::{Child, Command};
 use tokio::sync::RwLock;
 
+use super::portmap::{PortMapper, Ports};
 use super::{dht, AddRequest, Engine, EngineError, JobState, JobStatus, MAX_CONNECTIONS};
 
 const START_ATTEMPTS: u32 = 3;
@@ -63,6 +64,8 @@ struct Process {
     child: Child,
     endpoint: String,
     secret: String,
+    /// Where this aria2 listens for torrent peers and DHT messages.
+    torrent_ports: Ports,
 }
 
 /// What the engine may do beyond plain downloads.
@@ -71,11 +74,28 @@ pub struct Aria2Options {
     /// Find torrent peers through the DHT network. Off, a torrent only finds
     /// peers through its own trackers, and nothing is sent anywhere else.
     pub dht: bool,
+    /// Ask the router to let torrent peers connect in. Off, the router is
+    /// never contacted.
+    pub open_ports: bool,
 }
 
 impl Default for Aria2Options {
     fn default() -> Self {
-        Self { dht: true }
+        Self {
+            dht: true,
+            open_ports: true,
+        }
+    }
+}
+
+impl Aria2Options {
+    /// Torrents that talk to nobody but their own trackers and the peers
+    /// those name. For tests, so that nothing leaves the machine.
+    pub fn local_only() -> Self {
+        Self {
+            dht: false,
+            open_ports: false,
+        }
     }
 }
 
@@ -86,6 +106,8 @@ pub struct Aria2Engine {
     options: Aria2Options,
     /// Whether this run has made sure aria2 has DHT nodes to start from.
     dht_ready: tokio::sync::Mutex<bool>,
+    /// Keeps the router forwarding the torrent ports, once a torrent has started.
+    port_mapper: tokio::sync::Mutex<Option<PortMapper>>,
     http: reqwest::Client,
     process: RwLock<Process>,
     version: String,
@@ -117,6 +139,7 @@ impl Aria2Engine {
             run_dir: run_dir.to_owned(),
             options,
             dht_ready: tokio::sync::Mutex::new(false),
+            port_mapper: tokio::sync::Mutex::new(None),
             http,
             process: RwLock::new(process),
             version,
@@ -142,6 +165,9 @@ impl Aria2Engine {
 
     /// Asks aria2 to save its control files and exit, then makes sure it is gone.
     pub async fn shutdown(&self) {
+        if let Some(mapper) = self.port_mapper.lock().await.take() {
+            mapper.stop().await;
+        }
         // The forced form still saves control files; it only skips slow goodbyes.
         let _ = self.call("aria2.forceShutdown", vec![]).await;
         let mut process = self.process.write().await;
@@ -191,6 +217,27 @@ impl Aria2Engine {
         if !dht::table_has_nodes(&table) {
             let _ = dht::seed_table(&table, &DHT_ENTRY_POINTS).await;
         }
+    }
+
+    /// Once a torrent has started: have the router forward this aria2's
+    /// torrent ports, and keep it so. A restarted aria2 listens on new ports,
+    /// so the old ones are closed and the new ones asked for.
+    async fn open_ports(&self) {
+        if !self.options.open_ports {
+            return;
+        }
+        let ports = self.process.read().await.torrent_ports;
+        let mut mapper = self.port_mapper.lock().await;
+        if mapper.as_ref().is_some_and(|open| open.ports() == ports) {
+            return;
+        }
+        if let Some(stale) = mapper.take() {
+            stale.stop().await;
+        }
+        *mapper = Some(PortMapper::start(
+            ports,
+            mbiro_common::constants::PRODUCT_NAME,
+        ));
     }
 
     /// The download to act on for `id`. A magnet link is first a small download
@@ -312,6 +359,10 @@ async fn try_launch(
         child,
         endpoint: format!("http://127.0.0.1:{port}/jsonrpc"),
         secret,
+        torrent_ports: Ports {
+            peers: peer_port,
+            dht: dht_port,
+        },
     };
     for _ in 0..READY_POLLS {
         if let Ok(Some(status)) = process.child.try_wait() {
@@ -373,6 +424,7 @@ impl Engine for Aria2Engine {
     async fn add(&self, request: AddRequest) -> Result<String, EngineError> {
         if request.url.scheme() == "magnet" {
             self.ready_dht().await;
+            self.open_ports().await;
         }
         let connections = request.connections.clamp(1, MAX_CONNECTIONS).to_string();
         let mut options = json!({

@@ -37,7 +37,7 @@ async fn engine(dir: &Path) -> Arc<Aria2Engine> {
         Aria2Engine::start_with(
             &aria2_binary(),
             &dir.join("run"),
-            Aria2Options { dht: false },
+            Aria2Options::local_only(),
         )
         .await
         .expect("start aria2"),

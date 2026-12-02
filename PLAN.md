@@ -35,7 +35,7 @@ Not in v1 (do not build, do not scaffold):
 
 - Safari extension.
 - Scheduler, site grabber, on-page video overlay.
-- Torrent search, tracker lists, torrent creation, choosing files inside a torrent, port mapping.
+- Torrent search, tracker lists, torrent creation, choosing files inside a torrent.
 - Windows and Linux builds.
 - Accounts or cloud sync. The app works offline apart from licence activation and update checks.
 
@@ -87,6 +87,8 @@ The job manager talks to engines through one Rust trait (`add`, `pause`, `resume
 **Torrents** run in the same `aria2c` process, behind the same trait. A magnet link goes in through `aria2.addUri`; aria2 fetches the torrent's metadata as one download and then creates a second for the files, and the engine follows that link so the job manager sees one job. A job is done when its files are complete. Seeding after that is off by default, with a setting to seed to a 1.0 ratio. Torrents are switched off when the trial ends, like the video grabber. The extension has no torrent code: a `.torrent` it catches is saved as an ordinary file.
 
 aria2 cannot join the DHT network from nothing: given a starting node it asks it for peers, never for nodes, and a link whose trackers are dead then finds nobody. So before a run's first torrent, if aria2's saved routing table is empty, the core asks the starting node for nodes itself and writes the table (`engine/dht.rs`). Found on the first real torrent, which sat at zero until this was done.
+
+aria2 also cannot ask a router to forward a port, so behind a home router no peer can connect in, and a torrent whose peers are mostly behind routers themselves starts slowly or not at all. Once a torrent has started, the core asks the router to forward aria2's peer and DHT ports to the same port numbers (`engine/portmap.rs`): NAT-PMP first, then UPnP through the `igd-next` library. The request is renewed while the app runs, withdrawn on quit, and lapses within the hour otherwise. A router that supports neither, or has them off, never answers and nothing changes. NAT-PMP is tested against a stand-in router; UPnP has not been tested against a real router.
 
 To settle in M0: aria2 publishes no ready-made macOS binary, so `scripts/build-aria2.sh` builds a static universal `aria2c`. Check aria2's current release state before committing to it.
 
