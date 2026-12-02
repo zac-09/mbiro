@@ -353,6 +353,48 @@ mod tests {
         assert_eq!(granted(&[]), None);
     }
 
+    /// Run by hand with `--ignored`, on a network whose router offers NAT-PMP
+    /// or UPnP: it opens two ports on the real router and closes them again.
+    #[tokio::test]
+    #[ignore = "uses the router"]
+    async fn the_real_router_opens_and_closes_the_ports() {
+        let ports = Ports {
+            peers: 51413,
+            dht: 51414,
+        };
+        let opened = open(ports, "Mbiro test").await.expect("no router agreed");
+        let how = match &opened {
+            Opened::NatPmp(_) => "NAT-PMP".to_owned(),
+            Opened::Upnp(gateway) => {
+                let mut listed = Vec::new();
+                for index in 0..64 {
+                    match gateway.get_generic_port_mapping_entry(index).await {
+                        Ok(entry) if entry.port_mapping_description == "Mbiro test" => {
+                            listed.push(format!("{:?} {}", entry.protocol, entry.external_port));
+                        }
+                        Ok(_) => {}
+                        Err(_) => break,
+                    }
+                }
+                format!("UPnP, the router lists: {listed:?}")
+            }
+        };
+        println!("opened by {how}");
+        close(&opened, ports).await;
+        if let Opened::Upnp(gateway) = &opened {
+            let mut left = 0;
+            for index in 0..64 {
+                match gateway.get_generic_port_mapping_entry(index).await {
+                    Ok(entry) if entry.port_mapping_description == "Mbiro test" => left += 1,
+                    Ok(_) => {}
+                    Err(_) => break,
+                }
+            }
+            println!("left open after closing: {left}");
+            assert_eq!(left, 0);
+        }
+    }
+
     #[test]
     fn reads_the_gateway_from_the_route_tool() {
         let output = "   route to: default\ndestination: default\n       mask: default\n    gateway: 192.168.1.254\n  interface: en0\n";
