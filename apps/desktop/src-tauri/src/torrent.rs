@@ -69,10 +69,10 @@ fn plain_name(name: &str) -> Option<String> {
 
 /// Whether a link's path ends in `.torrent`, whatever it points at.
 pub fn is_torrent_path(url: &Url) -> bool {
-    let path = url.path();
-    path.len() > 8
-        && path
-            .get(path.len() - 8..)
+    let name = url.path().rsplit('/').next().unwrap_or_default();
+    name.len() > 8
+        && name
+            .get(name.len() - 8..)
             .is_some_and(|end| end.eq_ignore_ascii_case(".torrent"))
 }
 
