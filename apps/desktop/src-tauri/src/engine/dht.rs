@@ -18,6 +18,8 @@ use std::path::Path;
 use std::time::Duration;
 
 use tokio::net::UdpSocket;
+
+use crate::bencode::{dict_get, string};
 use tokio::time::Instant;
 
 /// Enough nodes for aria2 to carry on by itself.
@@ -163,61 +165,6 @@ fn nodes_in(reply: &[u8]) -> Vec<(NodeId, SocketAddrV4)> {
             (id, SocketAddrV4::new(ip, port))
         })
         .collect()
-}
-
-// Just enough bencoding to read an answer that may be hostile: every step is
-// bounds-checked, and nesting is limited.
-
-/// The value stored under `key` in the dictionary that `data` starts with.
-fn dict_get<'a>(data: &'a [u8], key: &[u8]) -> Option<&'a [u8]> {
-    let mut rest = data.strip_prefix(b"d")?;
-    while !rest.starts_with(b"e") {
-        let (name, after_name) = split_string(rest)?;
-        let value_length = value_length(after_name, 0)?;
-        if name == key {
-            return Some(&after_name[..value_length]);
-        }
-        rest = &after_name[value_length..];
-    }
-    None
-}
-
-/// The bytes of a bencoded string.
-fn string(data: &[u8]) -> Option<&[u8]> {
-    split_string(data).map(|(text, _)| text)
-}
-
-/// A bencoded string at the start of `data`, and what follows it.
-fn split_string(data: &[u8]) -> Option<(&[u8], &[u8])> {
-    let colon = data.iter().take(8).position(|byte| *byte == b':')?;
-    let length: usize = std::str::from_utf8(&data[..colon]).ok()?.parse().ok()?;
-    let rest = &data[colon + 1..];
-    (length <= rest.len()).then(|| rest.split_at(length))
-}
-
-/// How many bytes the bencoded value at the start of `data` takes up.
-fn value_length(data: &[u8], depth: u8) -> Option<usize> {
-    if depth > 8 {
-        return None;
-    }
-    match data.first()? {
-        b'i' => data
-            .iter()
-            .position(|byte| *byte == b'e')
-            .map(|end| end + 1),
-        b'l' | b'd' => {
-            let mut at = 1;
-            while *data.get(at)? != b'e' {
-                at += value_length(&data[at..], depth + 1)?;
-            }
-            Some(at + 1)
-        }
-        _ => {
-            let (text, _) = split_string(data)?;
-            let digits = data.iter().position(|byte| *byte == b':')?;
-            Some(digits + 1 + text.len())
-        }
-    }
 }
 
 /// Writes aria2's routing table file (format version 3, in its manual under

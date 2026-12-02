@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { clock, duration, filledBlocks, formatSize, percent, speedMb, timeLeft } from "./format";
+import {
+  clock,
+  duration,
+  fileLink,
+  filledBlocks,
+  formatSize,
+  percent,
+  speedMb,
+  timeLeft,
+} from "./format";
 
 const MB = 1024 * 1024;
 
@@ -65,5 +74,15 @@ describe("duration", () => {
     expect(duration(6)).toBe("00:06");
     expect(duration(2538)).toBe("42:18");
     expect(duration(3735)).toBe("1:02:15");
+  });
+});
+
+describe("fileLink", () => {
+  it("turns a path into a link a URL parser reads back", () => {
+    const link = fileLink("/Users/me/My Downloads/a #1 [x].torrent");
+    expect(link).toBe("file:///Users/me/My%20Downloads/a%20%231%20%5Bx%5D.torrent");
+    expect(decodeURIComponent(new URL(link).pathname)).toBe(
+      "/Users/me/My Downloads/a #1 [x].torrent",
+    );
   });
 });

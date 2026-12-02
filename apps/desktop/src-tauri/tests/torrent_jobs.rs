@@ -158,3 +158,57 @@ async fn a_torrent_runs_in_the_queue_and_resumes_after_quit_and_relaunch() {
     second_engine.shutdown().await;
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_torrent_file_downloads_from_the_apps_copy_which_is_then_deleted() {
+    let dir = scratch("torrent-file");
+    let seed_dir = dir.join("seed");
+    std::fs::create_dir_all(&seed_dir).unwrap();
+    let body = support::pattern(2 * 1024 * 1024);
+    std::fs::write(seed_dir.join(NAME), &body).unwrap();
+
+    let seeder_port = swarm::free_port();
+    let tracker = swarm::start_tracker(seeder_port).await;
+    let torrent = Torrent::of(NAME, &body, tracker);
+    let torrent_file = dir.join("seed.torrent");
+    std::fs::write(&torrent_file, &torrent.file).unwrap();
+    let _seeder = swarm::start_seeder(&aria2_binary(), &seed_dir, &torrent_file, seeder_port, "4M");
+
+    // The app's own copy of the torrent file, as the add command stores it.
+    let copy = dir.join("torrents/copy.torrent");
+    std::fs::create_dir_all(copy.parent().unwrap()).unwrap();
+    std::fs::write(&copy, &torrent.file).unwrap();
+
+    let engine = engine(&dir).await;
+    let manager = manager(&dir, engine.clone());
+    manager
+        .add(NewJob {
+            kind: Kind::Torrent,
+            url: url::Url::from_file_path(&copy).unwrap(),
+            dir: None,
+            filename: None,
+            connections: None,
+            context: BrowserContext::default(),
+            video: None,
+            title: Some(NAME.into()),
+        })
+        .unwrap();
+
+    let started = run_until(&manager, "the first bytes", |job| job.completed_bytes > 0).await;
+    assert_eq!(started.name, NAME);
+    assert!(copy.exists(), "the copy is kept while the job runs");
+
+    let done = run_until(&manager, "completion", |job| job.state == JobState::Done).await;
+    assert_eq!(std::fs::read(done.path()).unwrap(), body);
+    assert!(!copy.exists(), "the copy goes when the job is over");
+    // aria2 leaves no torrent file of its own beside the download.
+    let beside: Vec<_> = std::fs::read_dir(&done.dir)
+        .unwrap()
+        .flatten()
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(beside, [NAME]);
+
+    engine.shutdown().await;
+    let _ = std::fs::remove_dir_all(&dir);
+}

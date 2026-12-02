@@ -55,3 +55,8 @@ export function duration(seconds: number): string {
   const [h, m, s] = [Math.floor(secs / 3600), Math.floor((secs % 3600) / 60), secs % 60];
   return h > 0 ? `${h}:${two(m)}:${two(s)}` : `${two(m)}:${two(s)}`;
 }
+
+/** A file's path as a `file://` link, with spaces and the like escaped. */
+export function fileLink(path: string): string {
+  return `file://${path.split("/").map(encodeURIComponent).join("/")}`;
+}

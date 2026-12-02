@@ -4,6 +4,8 @@ pub const ENGINE_NOT_RUNNING: &str = "The download engine is not running. Restar
 pub const URL_INVALID: &str = "That does not look like a link. Check it and try again.";
 pub const URL_SCHEME_UNSUPPORTED: &str = "Only http, https and magnet links can be downloaded.";
 pub const MAGNET_INVALID: &str = "That magnet link is incomplete. Copy it again.";
+pub const TORRENT_FILE_INVALID: &str = "That is not a torrent file. Check it and try again.";
+pub const TORRENT_FILE_MISSING: &str = "The torrent file could not be read. Add the torrent again.";
 /// What a torrent is called in the list until its own name arrives.
 pub const TORRENT_PLACEHOLDER: &str = "Torrent";
 pub const FAIL_TORRENT_DUPLICATE: &str =

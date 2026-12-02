@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
+use base64::Engine as _;
 use serde_json::{json, Value};
 use tokio::process::{Child, Command};
 use tokio::sync::RwLock;
@@ -347,6 +348,9 @@ async fn try_launch(
         .arg("--seed-time=0")
         // A downloaded .torrent file stays a file; it is not started.
         .arg("--follow-torrent=false")
+        // A torrent file handed over by RPC is not written into the user's
+        // download folder as well.
+        .arg("--rpc-save-upload-metadata=false")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -422,7 +426,8 @@ async fn rpc(
 
 impl Engine for Aria2Engine {
     async fn add(&self, request: AddRequest) -> Result<String, EngineError> {
-        if request.url.scheme() == "magnet" {
+        let torrent_file = request.url.scheme() == "file";
+        if torrent_file || request.url.scheme() == "magnet" {
             self.ready_dht().await;
             self.open_ports().await;
         }
@@ -445,9 +450,23 @@ impl Engine for Aria2Engine {
             // Kept in aria2's memory for this download only; no session file is written.
             options["header"] = json!([format!("Cookie: {}", cookies.expose())]);
         }
-        let gid = self
-            .call("aria2.addUri", vec![json!([request.url.as_str()]), options])
-            .await?;
+        let gid = if torrent_file {
+            // A torrent file on disk is handed over whole. No web addresses
+            // go with it beyond the ones it carries itself.
+            let path = request
+                .url
+                .to_file_path()
+                .map_err(|()| EngineError::Rejected(crate::strings::TORRENT_FILE_INVALID.into()))?;
+            let file = tokio::fs::read(&path)
+                .await
+                .map_err(|_| EngineError::Rejected(crate::strings::TORRENT_FILE_MISSING.into()))?;
+            let encoded = base64::engine::general_purpose::STANDARD.encode(file);
+            self.call("aria2.addTorrent", vec![json!(encoded), json!([]), options])
+                .await?
+        } else {
+            self.call("aria2.addUri", vec![json!([request.url.as_str()]), options])
+                .await?
+        };
         gid.as_str()
             .map(str::to_owned)
             .ok_or_else(|| EngineError::Rejected("aria2 returned no download id".into()))

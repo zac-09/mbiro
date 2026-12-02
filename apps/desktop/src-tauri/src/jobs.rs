@@ -563,6 +563,7 @@ impl Manager {
     pub async fn remove(&self, id: i64) -> DbResult<()> {
         if let Some(job) = self.load(id)? {
             self.forget_in_engine(job.view.kind, id).await;
+            discard_torrent_copy(&job);
         }
         self.retries.lock().expect("retries lock").remove(&id);
         self.with_db(|db| db.execute("DELETE FROM jobs WHERE id = ?1", [id]))
@@ -801,6 +802,7 @@ impl Manager {
         match status.state {
             JobState::Done => {
                 self.forget_in_engine(job.view.kind, id).await;
+                discard_torrent_copy(job);
                 self.retries.lock().expect("retries lock").remove(&id);
                 // The job is finished: its cookies and headers are deleted now.
                 self.with_db(|db| {
@@ -889,6 +891,14 @@ impl Manager {
             }
         }
         Ok(())
+    }
+}
+
+/// A torrent added from a file runs from the app's own copy of that file,
+/// which is only needed until the job is over.
+fn discard_torrent_copy(job: &Job) {
+    if job.view.kind == Kind::Torrent {
+        crate::torrent::discard_stored(&job.url);
     }
 }
 

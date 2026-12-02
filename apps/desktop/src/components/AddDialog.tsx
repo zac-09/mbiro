@@ -43,6 +43,17 @@ function looksLikeFile(link: string): boolean {
   }
 }
 
+/** Whether a link is a magnet link or names a torrent file, here or on the web. */
+function isTorrent(link: string): boolean {
+  if (/^magnet:/i.test(link)) return true;
+  try {
+    const { protocol, pathname } = new URL(link);
+    return /^(file|https?):$/.test(protocol) && /\.torrent$/i.test(pathname);
+  } catch {
+    return false;
+  }
+}
+
 export function AddDialog({ initialUrl, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [url, setUrl] = useState(initialUrl);
@@ -74,8 +85,9 @@ export function AddDialog({ initialUrl, onClose }: Props) {
     return () => void unlisten.then((stop) => stop());
   }, []);
 
-  // A magnet link is a torrent whatever the switch says; the switch is hidden.
-  const magnet = /^magnet:/i.test(url.trim());
+  // A magnet link or a torrent file is a torrent whatever the switch says;
+  // the switch is hidden.
+  const magnet = isTorrent(url.trim());
   // A video page is looked up once the link has stopped changing.
   const probeable =
     !magnet && kind === "video" && toolsReady && /^https?:\/\/\S+\.\S+/i.test(url.trim());

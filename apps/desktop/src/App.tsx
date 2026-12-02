@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import {
   LICENCE_LINK_EVENT,
   OPEN_ADD_EVENT,
@@ -15,7 +16,7 @@ import { DownloadRow, primaryAction } from "./components/DownloadRow";
 import { LicenceDialog } from "./components/LicenceDialog";
 import { Onboarding } from "./components/Onboarding";
 import { SettingsDialog } from "./components/SettingsDialog";
-import { speedMb } from "./format";
+import { fileLink, speedMb } from "./format";
 import { connect, run, useStore } from "./store";
 import { strings } from "./strings";
 import { primaryButton, secondaryButton } from "./ui";
@@ -95,12 +96,23 @@ function Downloads() {
     return () => void unlisten.then((stop) => stop());
   }, []);
 
-  // A magnet link clicked in a browser may have launched the app, and so
-  // arrived before this window was listening: ask once.
+  // A magnet link clicked in a browser, or a torrent file opened from the
+  // Finder, may have launched the app, and so arrived before this window was
+  // listening: ask once.
   useEffect(() => {
-    void api.takeOpenedMagnet().then((link) => {
+    void api.takeOpenedTorrent().then((link) => {
       if (link) setAdding(link);
     });
+  }, []);
+
+  // A torrent file dropped on the window opens the add dialog with it.
+  useEffect(() => {
+    const unlisten = getCurrentWebview().onDragDropEvent((event) => {
+      if (event.payload.type !== "drop") return;
+      const file = event.payload.paths.find((path) => /\.torrent$/i.test(path));
+      if (file) setAdding(fileLink(file));
+    });
+    return () => void unlisten.then((stop) => stop());
   }, []);
 
   // The link in the licence email opens the app with the key. It may have

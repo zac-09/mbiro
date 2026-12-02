@@ -3,6 +3,7 @@
 
 pub mod acknowledgements;
 pub mod activation;
+mod bencode;
 mod browsers;
 mod clipboard;
 mod constants;
@@ -49,6 +50,8 @@ struct AppState {
     manager: Manager,
     health: EngineHealth,
     tools_dir: PathBuf,
+    /// Where the app keeps its copies of torrent files that are still downloading.
+    torrents_dir: PathBuf,
     fetching_tools: AtomicBool,
     /// The pasteboard's change count when it was last looked at.
     clipboard_seen: Mutex<isize>,
@@ -177,7 +180,11 @@ struct DownloadSpec {
 fn queue_download(state: &AppState, spec: DownloadSpec) -> Result<i64, AddError> {
     let url = Url::parse(spec.url.trim()).map_err(|_| AddError::InvalidUrl)?;
     match spec.kind {
-        Kind::Torrent if !torrent::is_magnet(&url) => return Err(AddError::BadMagnet),
+        Kind::Torrent
+            if !torrent::is_magnet(&url) && !torrent::is_stored(&url, &state.torrents_dir) =>
+        {
+            return Err(AddError::BadMagnet)
+        }
         Kind::Torrent => {}
         _ if !matches!(url.scheme(), "http" | "https") => return Err(AddError::UnsupportedScheme),
         _ => {}
@@ -248,8 +255,90 @@ fn torrent_spec(link: String, dir: Option<String>) -> DownloadSpec {
     }
 }
 
+/// How long a link to a torrent file is given to hand the file over.
+const TORRENT_FETCH_LIMIT: Duration = Duration::from_secs(20);
+
+/// The torrent file a link names, if it names one: a `.torrent` on this Mac,
+/// or one on the web, which is fetched. A web link that turns out not to give
+/// a torrent file is nothing special, and is downloaded as any other file.
+async fn torrent_file_at(link: &str) -> Result<Option<(Vec<u8>, String)>, String> {
+    let Ok(url) = Url::parse(link.trim()) else {
+        return Ok(None);
+    };
+    if !torrent::is_torrent_path(&url) {
+        return Ok(None);
+    }
+    let named = |file: Vec<u8>| torrent::name_in_file(&file).map(|name| (file, name));
+    match url.scheme() {
+        "file" => {
+            let path = url
+                .to_file_path()
+                .map_err(|()| strings::TORRENT_FILE_INVALID)?;
+            let small = tokio::fs::metadata(&path)
+                .await
+                .is_ok_and(|file| file.is_file() && file.len() <= torrent::MAX_TORRENT_FILE);
+            if !small {
+                return Err(strings::TORRENT_FILE_INVALID.to_owned());
+            }
+            let file = tokio::fs::read(&path)
+                .await
+                .map_err(|_| strings::TORRENT_FILE_INVALID)?;
+            named(file)
+                .map(Some)
+                .ok_or_else(|| strings::TORRENT_FILE_INVALID.to_owned())
+        }
+        "http" | "https" => Ok(fetch_small(url).await.and_then(named)),
+        _ => Ok(None),
+    }
+}
+
+/// Fetches a small file into memory, or nothing if it fails or is too big.
+async fn fetch_small(url: Url) -> Option<Vec<u8>> {
+    let client = reqwest::Client::builder()
+        .timeout(TORRENT_FETCH_LIMIT)
+        .build()
+        .ok()?;
+    let mut reply = client.get(url).send().await.ok()?.error_for_status().ok()?;
+    let mut file = Vec::new();
+    while let Some(chunk) = reply.chunk().await.ok()? {
+        file.extend_from_slice(&chunk);
+        if file.len() as u64 > torrent::MAX_TORRENT_FILE {
+            return None;
+        }
+    }
+    Some(file)
+}
+
+/// Queues a torrent from a torrent file, by way of the app's own copy of it.
+fn queue_torrent_file(
+    state: &AppState,
+    file: &[u8],
+    name: String,
+    dir: Option<String>,
+) -> Result<i64, String> {
+    if state.manager.restricted() {
+        return Err(strings::TRIAL_ENDED_TORRENT.to_owned());
+    }
+    let stored = torrent::store(&state.torrents_dir, file)
+        .map_err(|_| strings::TORRENT_FILE_INVALID.to_owned())?;
+    let spec = DownloadSpec {
+        kind: Kind::Torrent,
+        url: stored.to_string(),
+        dir,
+        filename: None,
+        connections: None,
+        context: BrowserContext::default(),
+        video: None,
+        title: Some(name),
+    };
+    queue_download(state, spec).map_err(|error| {
+        torrent::discard_stored(stored.as_str());
+        error.message()
+    })
+}
+
 #[tauri::command]
-fn add_download(
+async fn add_download(
     state: State<'_, AppState>,
     url: String,
     dir: Option<String>,
@@ -257,6 +346,9 @@ fn add_download(
 ) -> Result<i64, String> {
     if torrent::looks_like_magnet(&url) {
         return queue_download(&state, torrent_spec(url, dir)).map_err(AddError::message);
+    }
+    if let Some((file, name)) = torrent_file_at(&url).await? {
+        return queue_torrent_file(&state, &file, name, dir);
     }
     let spec = DownloadSpec {
         kind: Kind::File,
@@ -503,18 +595,20 @@ fn open_licence_link(app: &AppHandle, link: &url::Url) {
     let _ = app.emit_to(constants::MAIN_WINDOW, constants::LICENCE_LINK_EVENT, ());
 }
 
-/// A magnet link clicked in a browser, until the main window takes it. Kept
-/// apart from the rest of the state for the same reason as [`LicenceLink`].
+/// A magnet link clicked in a browser or a torrent file opened from the
+/// Finder, until the main window takes it. Kept apart from the rest of the
+/// state for the same reason as [`LicenceLink`].
 #[derive(Default)]
-struct OpenedMagnet(Mutex<Option<String>>);
+struct OpenedTorrent(Mutex<Option<String>>);
 
-/// A magnet link was opened. It goes to the add dialog, where the user
-/// confirms it; nothing starts by itself.
-fn open_magnet_link(app: &AppHandle, link: &url::Url) {
-    if !torrent::is_magnet(link) {
+/// A magnet link or a torrent file was opened. It goes to the add dialog,
+/// where the user confirms it; nothing starts by itself.
+fn open_torrent_link(app: &AppHandle, link: &url::Url) {
+    let torrent_file = link.scheme() == "file" && torrent::is_torrent_path(link);
+    if !torrent_file && !torrent::is_magnet(link) {
         return;
     }
-    *app.state::<OpenedMagnet>().0.lock().expect("magnet lock") = Some(link.to_string());
+    *app.state::<OpenedTorrent>().0.lock().expect("torrent lock") = Some(link.to_string());
     shell::show_main_window(app);
     let _ = app.emit_to(
         constants::MAIN_WINDOW,
@@ -523,10 +617,11 @@ fn open_magnet_link(app: &AppHandle, link: &url::Url) {
     );
 }
 
-/// Hands the main window a magnet link that arrived before it was listening, once.
+/// Hands the main window a magnet link or torrent file that arrived before
+/// it was listening, once.
 #[tauri::command]
-fn take_opened_magnet(link: State<'_, OpenedMagnet>) -> Option<String> {
-    link.0.lock().expect("magnet lock").take()
+fn take_opened_torrent(link: State<'_, OpenedTorrent>) -> Option<String> {
+    link.0.lock().expect("torrent lock").take()
 }
 
 /// Hands the main window the key an activation link brought, once. A Mac that
@@ -1110,7 +1205,7 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(LicenceLink::default())
-        .manage(OpenedMagnet::default())
+        .manage(OpenedTorrent::default())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             let started = tauri::async_runtime::block_on(async {
@@ -1143,6 +1238,7 @@ pub fn run() {
                 manager,
                 health,
                 tools_dir,
+                torrents_dir: data_dir.join("torrents"),
                 fetching_tools: AtomicBool::new(false),
                 // What is already on the pasteboard at launch is not offered.
                 clipboard_seen: Mutex::new(clipboard::change_count()),
@@ -1181,7 +1277,7 @@ pub fn run() {
             enter_licence,
             remove_licence,
             take_licence_link,
-            take_opened_magnet,
+            take_opened_torrent,
             update_status,
             check_for_update,
             install_update,
@@ -1226,12 +1322,13 @@ pub fn run() {
         }
         #[cfg(target_os = "macos")]
         RunEvent::Reopen { .. } => shell::show_main_window(app),
-        // A link with one of our schemes was clicked (Info.plist claims them).
+        // A link with one of our schemes was clicked, or a torrent file was
+        // opened with the app (Info.plist claims both).
         #[cfg(target_os = "macos")]
         RunEvent::Opened { urls } => {
             for link in &urls {
                 open_licence_link(app, link);
-                open_magnet_link(app, link);
+                open_torrent_link(app, link);
             }
         }
         RunEvent::Exit => {
