@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 use tokio::process::{Child, Command};
 use tokio::sync::RwLock;
 
-use super::{AddRequest, Engine, EngineError, JobState, JobStatus, MAX_CONNECTIONS};
+use super::{dht, AddRequest, Engine, EngineError, JobState, JobStatus, MAX_CONNECTIONS};
 
 const START_ATTEMPTS: u32 = 3;
 const READY_POLLS: u32 = 50;
@@ -29,6 +29,21 @@ const NETWORK_ERROR_CODES: [&str; 3] = ["2", "6", "19"];
 /// looking for more. Starting points from PROPOSAL-TORRENTS.md, not yet measured.
 const BT_MAX_PEERS: u32 = 120;
 const BT_WANT_MORE_PEERS_BELOW: &str = "5M";
+
+/// Where a torrent first asks for other DHT nodes when no routing table has
+/// been saved yet. Without one, a first run finds peers only through a link's
+/// trackers, which are often dead. Only contacted once a torrent starts, and
+/// only while the table is empty. aria2 cannot fill its table from these
+/// alone, so `dht::seed_table` does it first; aria2 itself is given the first.
+pub(crate) const DHT_ENTRY_POINTS: [&str; 3] = [
+    "router.bittorrent.com:6881",
+    "dht.transmissionbt.com:6881",
+    "dht.libtorrent.org:25401",
+];
+/// How long to wait on one tracker before trying the next. aria2 asks a
+/// link's trackers one after another and its default of a minute each means a
+/// few dead ones hold everything up.
+const BT_TRACKER_TIMEOUT_SECS: u32 = 8;
 
 const STATUS_KEYS: [&str; 10] = [
     "bittorrent",
@@ -69,6 +84,8 @@ pub struct Aria2Engine {
     binary: PathBuf,
     run_dir: PathBuf,
     options: Aria2Options,
+    /// Whether this run has made sure aria2 has DHT nodes to start from.
+    dht_ready: tokio::sync::Mutex<bool>,
     http: reqwest::Client,
     process: RwLock<Process>,
     version: String,
@@ -99,6 +116,7 @@ impl Aria2Engine {
             binary: binary.to_owned(),
             run_dir: run_dir.to_owned(),
             options,
+            dht_ready: tokio::sync::Mutex::new(false),
             http,
             process: RwLock::new(process),
             version,
@@ -159,6 +177,22 @@ impl Aria2Engine {
         rpc(&self.http, &endpoint, &secret, method, params).await
     }
 
+    /// Before this run's first torrent: if aria2 has no DHT nodes saved, fetch
+    /// some for it. aria2 reads its table when its first torrent starts, so
+    /// this has to come before that. If it fails the torrent still starts, on
+    /// its trackers alone, and the next launch tries again.
+    async fn ready_dht(&self) {
+        let mut ready = self.dht_ready.lock().await;
+        if *ready || !self.options.dht {
+            return;
+        }
+        *ready = true;
+        let table = dht_table(&self.run_dir);
+        if !dht::table_has_nodes(&table) {
+            let _ = dht::seed_table(&table, &DHT_ENTRY_POINTS).await;
+        }
+    }
+
     /// The download to act on for `id`. A magnet link is first a small download
     /// of the torrent's description, which aria2 then follows with a second
     /// download for the files. Callers keep the first id; this finds the second.
@@ -168,6 +202,11 @@ impl Aria2Engine {
             .await?;
         Ok(followed(&reply).unwrap_or(id).to_owned())
     }
+}
+
+/// Where aria2 keeps the DHT nodes it knows, between runs.
+fn dht_table(run_dir: &Path) -> PathBuf {
+    run_dir.join("dht.dat")
 }
 
 /// The download that took over from this one, if any.
@@ -241,14 +280,17 @@ async fn try_launch(
         .arg(format!("--dht-listen-port={dht_port}"))
         .arg(format!("--enable-dht={}", options.dht))
         .arg(format!("--enable-dht6={}", options.dht))
-        .arg(format!(
-            "--dht-file-path={}",
-            run_dir.join("dht.dat").display()
-        ))
+        .arg(format!("--dht-file-path={}", dht_table(run_dir).display()))
         .arg(format!(
             "--dht-file-path6={}",
             run_dir.join("dht6.dat").display()
         ))
+        .arg(format!("--dht-entry-point={}", DHT_ENTRY_POINTS[0]))
+        .arg(format!("--dht-entry-point6={}", DHT_ENTRY_POINTS[0]))
+        .arg(format!(
+            "--bt-tracker-connect-timeout={BT_TRACKER_TIMEOUT_SECS}"
+        ))
+        .arg(format!("--bt-tracker-timeout={BT_TRACKER_TIMEOUT_SECS}"))
         .arg("--bt-enable-lpd=false")
         .arg(format!("--bt-max-peers={BT_MAX_PEERS}"))
         .arg(format!(
@@ -329,6 +371,9 @@ async fn rpc(
 
 impl Engine for Aria2Engine {
     async fn add(&self, request: AddRequest) -> Result<String, EngineError> {
+        if request.url.scheme() == "magnet" {
+            self.ready_dht().await;
+        }
         let connections = request.connections.clamp(1, MAX_CONNECTIONS).to_string();
         let mut options = json!({
             "dir": request.dir,

@@ -4,6 +4,7 @@
 //! yt-dlp will be another.
 
 pub mod aria2;
+mod dht;
 pub mod ytdlp;
 
 use std::fmt;

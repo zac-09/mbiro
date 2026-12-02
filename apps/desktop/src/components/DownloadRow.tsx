@@ -23,8 +23,11 @@ function meta(job: Job): string {
   if (job.kind === "torrent") {
     // Until the torrent's description arrives, not even its size is known.
     if (job.state === "active" && job.totalBytes <= 0) return strings.row.findingTorrent;
-    const peers = job.state === "active" && job.connections > 0;
-    return `${size} · ${peers ? strings.row.peers(job.connections) : strings.row.torrent}`;
+    if (job.state !== "active") return `${size} · ${strings.row.torrent}`;
+    // With nobody connected yet a torrent can sit still for minutes; say why.
+    const peers =
+      job.connections > 0 ? strings.row.peers(job.connections) : strings.row.findingPeers;
+    return `${size} · ${peers}`;
   }
   // A file that is not moving shows its category, as the design does.
   if (job.state !== "active" || job.connections <= 0) {

@@ -42,6 +42,7 @@ export const strings = {
     torrent: "TORRENT",
     peers: (n: number) => (n === 1 ? "1 PEER" : `${n} PEERS`),
     findingTorrent: "FINDING THE TORRENT",
+    findingPeers: "LOOKING FOR PEERS",
     mayNotResume: "MAY NOT RESUME",
     stateLabel: {
       queued: "queued",

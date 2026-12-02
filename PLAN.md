@@ -86,6 +86,8 @@ The job manager talks to engines through one Rust trait (`add`, `pause`, `resume
 
 **Torrents** run in the same `aria2c` process, behind the same trait. A magnet link goes in through `aria2.addUri`; aria2 fetches the torrent's metadata as one download and then creates a second for the files, and the engine follows that link so the job manager sees one job. A job is done when its files are complete. Seeding after that is off by default, with a setting to seed to a 1.0 ratio. Torrents are switched off when the trial ends, like the video grabber. The extension has no torrent code: a `.torrent` it catches is saved as an ordinary file.
 
+aria2 cannot join the DHT network from nothing: given a starting node it asks it for peers, never for nodes, and a link whose trackers are dead then finds nobody. So before a run's first torrent, if aria2's saved routing table is empty, the core asks the starting node for nodes itself and writes the table (`engine/dht.rs`). Found on the first real torrent, which sat at zero until this was done.
+
 To settle in M0: aria2 publishes no ready-made macOS binary, so `scripts/build-aria2.sh` builds a static universal `aria2c`. Check aria2's current release state before committing to it.
 
 ## 5. Browser integration
