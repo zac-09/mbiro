@@ -518,6 +518,15 @@ fn refresh_licence(state: &AppState) -> licence::Status {
             .unwrap_or_default(),
     };
     let (status, next) = licence::evaluate(&record, now_seconds(), state.licence_check());
+    // Development builds only: MBIRO_DEV_UNLOCKED=1 keeps everything on once
+    // the trial is over. Release builds do not contain this.
+    #[cfg(debug_assertions)]
+    let status = match status {
+        licence::Status::Expired if std::env::var_os("MBIRO_DEV_UNLOCKED").is_some() => {
+            licence::Status::Trial { days_left: 14 }
+        }
+        other => other,
+    };
     if next.trial_started != record.trial_started {
         let _ = manager.store(
             TRIAL_STARTED_KEY,
