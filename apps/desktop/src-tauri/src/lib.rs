@@ -527,6 +527,15 @@ fn refresh_licence(state: &AppState) -> licence::Status {
         }
         other => other,
     };
+    // The owner's own copy (`pnpm build:owner`): no trial and no limits.
+    let status = if cfg!(feature = "owner-build") {
+        licence::Status::Licensed {
+            email: strings::OWNER_BUILD_HOLDER.to_owned(),
+            plan: strings::OWNER_BUILD_PLAN.to_owned(),
+        }
+    } else {
+        status
+    };
     if next.trial_started != record.trial_started {
         let _ = manager.store(
             TRIAL_STARTED_KEY,

@@ -8,6 +8,12 @@ publish.workspace = true
 [lib]
 name = "mbiro_desktop"
 
+[features]
+# The owner's own copy: no trial and no limits, with no licence key. Only
+# `pnpm build:owner` switches it on. Never on in a build that is given out:
+# scripts/release.sh does not name it.
+owner-build = []
+
 [build-dependencies]
 tauri-build = { version = "=2.7.6", features = [] }
 

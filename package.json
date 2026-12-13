@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "./scripts/build-nm-host.sh && pnpm --filter @mbiro/desktop tauri dev",
     "build": "./scripts/build-nm-host.sh && pnpm --filter @mbiro/desktop tauri build",
+    "build:owner": "./scripts/build-nm-host.sh && pnpm --filter @mbiro/desktop tauri build --features owner-build",
     "build:aria2": "./scripts/build-aria2.sh",
     "build:nm-host": "./scripts/build-nm-host.sh",
     "build:extension": "pnpm --filter @mbiro/extension build",
